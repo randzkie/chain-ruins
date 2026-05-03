@@ -1,0 +1,1666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chain Ruins: The Forgotten Oracle</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--blood:#8b0000;--ember:#c84b11;--gold:#c9a84c;--text:#c8b89a;--dark:#0a0806}
+body{background:#000;overflow:hidden;font-family:'Crimson Text',serif;cursor:none}
+canvas{display:block;width:100vw;height:100vh}
+
+/* CURSOR */
+#cur{position:fixed;width:22px;height:22px;pointer-events:none;z-index:9999;transform:translate(-50%,-50%)}
+#cur::before{content:'';position:absolute;width:5px;height:5px;background:var(--gold);border-radius:50%;top:50%;left:50%;transform:translate(-50%,-50%);box-shadow:0 0 8px var(--gold)}
+#cur::after{content:'';position:absolute;width:20px;height:20px;border:1px solid rgba(201,168,76,.3);border-radius:50%;top:50%;left:50%;transform:translate(-50%,-50%);transition:all .15s}
+#cur.near::after{border-color:var(--gold);box-shadow:0 0 10px rgba(201,168,76,.5)}
+
+/* OVERLAYS */
+#vig{position:fixed;inset:0;background:radial-gradient(ellipse at center,transparent 32%,rgba(0,0,0,.45) 65%,rgba(0,0,0,.95) 100%);pointer-events:none;z-index:40}
+#blood{position:fixed;inset:0;background:rgba(139,0,0,0);pointer-events:none;z-index:45;transition:background .2s}
+#scanlines{position:fixed;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.04) 0,rgba(0,0,0,.04) 1px,transparent 1px,transparent 2px);pointer-events:none;z-index:42;opacity:0;transition:opacity .5s}
+#scanlines.on{opacity:1}
+
+/* ═══ CHECK-IN MODAL ═══ */
+#checkin-modal{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:800;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+.checkin-box{width:480px;max-width:92vw;background:#0c0906;border:1px solid rgba(201,168,76,.3);padding:44px 40px;text-align:center;position:relative;animation:fadeInUp .6s ease}
+.checkin-rune{font-size:42px;margin-bottom:16px;animation:pulse 2s infinite}
+.checkin-title{font-family:'Cinzel',serif;font-size:22px;font-weight:900;color:var(--gold);letter-spacing:4px;margin-bottom:8px}
+.checkin-sub{font-family:'Cinzel',serif;font-size:10px;letter-spacing:6px;color:var(--ember);margin-bottom:20px}
+.checkin-divider{width:100%;height:1px;background:linear-gradient(to right,transparent,rgba(201,168,76,.3),transparent);margin:18px 0}
+.checkin-lore{font-family:'Crimson Text',serif;font-style:italic;color:var(--text);font-size:14px;line-height:1.9;margin-bottom:28px}
+.checkin-btn{display:block;width:100%;padding:14px;background:transparent;border:1px solid var(--gold);color:var(--gold);font-family:'Cinzel',serif;font-size:11px;letter-spacing:4px;cursor:pointer;margin-bottom:12px;transition:all .3s;position:relative;overflow:hidden}
+.checkin-btn::before{content:'';position:absolute;inset:0;background:var(--gold);transform:scaleX(0);transform-origin:left;transition:.3s;z-index:-1}
+.checkin-btn:hover{color:#000}
+.checkin-btn:hover::before{transform:scaleX(1)}
+.checkin-btn.secondary{border-color:rgba(201,168,76,.3);color:rgba(201,168,76,.4);font-size:10px;padding:10px}
+.checkin-btn.secondary:hover{border-color:rgba(201,168,76,.5);color:rgba(201,168,76,.6)}
+.checkin-btn.secondary::before{background:rgba(201,168,76,.1)}
+.checkin-status{font-family:'Cinzel',serif;font-size:10px;letter-spacing:2px;color:var(--ember);margin-top:12px;min-height:18px}
+.checkin-block{font-family:'Cinzel',serif;font-size:8px;letter-spacing:3px;color:rgba(201,168,76,.3);margin-top:6px}
+
+/* ═══ TITLE SCREEN ═══ */
+#title{position:fixed;inset:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:200;transition:opacity 1.8s}
+#title .sparks{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#title .spark{position:absolute;border-radius:50%;animation:rise linear infinite;opacity:0}
+.t-sub{font-family:'Cinzel',serif;font-size:10px;letter-spacing:9px;color:var(--blood);margin-bottom:18px;opacity:0;animation:fi 1s .4s forwards}
+.t-main{font-family:'Cinzel',serif;font-size:clamp(38px,6vw,76px);font-weight:900;color:var(--gold);text-shadow:0 0 40px rgba(201,168,76,.55),3px 3px 0 #000;letter-spacing:5px;opacity:0;animation:fi 1.5s .9s forwards}
+.t-sub2{font-family:'Cinzel',serif;font-size:clamp(13px,2vw,18px);color:var(--ember);letter-spacing:7px;margin-top:8px;opacity:0;animation:fi 1s 1.3s forwards}
+.t-div{width:200px;border:none;border-top:1px solid;border-image:linear-gradient(to right,transparent,var(--gold),transparent) 1;margin:26px 0;opacity:0;animation:fi 1s 1.7s forwards}
+.t-lore{font-style:italic;color:var(--text);font-size:15px;max-width:420px;text-align:center;line-height:1.9;opacity:0;animation:fi 1s 2s forwards;padding:0 20px}
+#startbtn{margin-top:36px;padding:13px 50px;background:transparent;border:1px solid var(--gold);color:var(--gold);font-family:'Cinzel',serif;font-size:12px;letter-spacing:5px;text-transform:uppercase;cursor:pointer;pointer-events:all;opacity:0;animation:fi 1s 2.5s forwards;transition:all .3s;position:relative;overflow:hidden}
+#startbtn::before{content:'';position:absolute;inset:0;background:var(--gold);transform:scaleX(0);transform-origin:left;transition:.3s;z-index:-1}
+#startbtn:hover{color:#000}
+#startbtn:hover::before{transform:scaleX(1)}
+
+/* LOADING */
+#load{position:fixed;inset:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:300;opacity:0;pointer-events:none;transition:opacity .4s}
+#load.on{opacity:1;pointer-events:all}
+#load p{font-family:'Cinzel',serif;color:var(--gold);letter-spacing:4px;font-size:11px;animation:pulse 1.5s infinite}
+.lbar{width:220px;height:1px;background:rgba(201,168,76,.15);margin-top:16px;overflow:hidden}
+.lfill{height:100%;background:var(--gold);width:0;box-shadow:0 0 10px var(--gold);transition:width .15s}
+
+/* ═══ LEVEL TRANSITION ═══ */
+#lvl-transition{position:fixed;inset:0;background:#000;z-index:600;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#lvl-transition.on{display:flex}
+.lvl-icon{font-size:52px;margin-bottom:20px;animation:pulse 1.5s infinite}
+.lvl-name{font-family:'Cinzel',serif;font-size:28px;font-weight:900;color:var(--gold);letter-spacing:6px;margin-bottom:8px}
+.lvl-depth{font-family:'Cinzel',serif;font-size:11px;letter-spacing:5px;color:var(--ember);margin-bottom:20px}
+.lvl-story{font-family:'Crimson Text',serif;font-style:italic;color:var(--text);font-size:15px;max-width:440px;line-height:1.9;margin-bottom:32px;padding:0 20px}
+.lvl-enter{padding:12px 44px;background:transparent;border:1px solid var(--gold);color:var(--gold);font-family:'Cinzel',serif;font-size:11px;letter-spacing:4px;cursor:pointer;pointer-events:all;transition:all .3s;position:relative;overflow:hidden}
+.lvl-enter::before{content:'';position:absolute;inset:0;background:var(--gold);transform:scaleX(0);transform-origin:left;transition:.3s;z-index:-1}
+.lvl-enter:hover{color:#000}
+.lvl-enter:hover::before{transform:scaleX(1)}
+
+/* HUD */
+#stats{position:fixed;top:18px;left:18px;z-index:150;opacity:0;transition:opacity 1s}
+#stats.on{opacity:1}
+.si{font-family:'Cinzel',serif;font-size:9px;letter-spacing:2px;color:rgba(201,168,76,.45);margin-bottom:6px}
+.sv{color:var(--gold)}
+#level-badge{position:fixed;top:18px;left:50%;transform:translateX(-50%);font-family:'Cinzel',serif;font-size:10px;letter-spacing:4px;color:var(--gold);text-align:center;z-index:150;opacity:0;transition:opacity 1s;text-shadow:0 0 12px rgba(201,168,76,.5)}
+#level-badge.on{opacity:1}
+
+#minimap{position:fixed;top:18px;right:18px;width:128px;height:128px;background:rgba(8,6,4,.88);border:1px solid rgba(201,168,76,.15);z-index:150;opacity:0;transition:opacity 1s}
+#minimap.on{opacity:1}
+#minimap canvas{width:100%;height:100%}
+.mml{position:absolute;bottom:-16px;left:50%;transform:translateX(-50%);font-family:'Cinzel',serif;font-size:7px;letter-spacing:3px;color:rgba(201,168,76,.3);white-space:nowrap}
+#sanity{position:fixed;bottom:26px;right:18px;z-index:150;opacity:0;transition:opacity 1s}
+#sanity.on{opacity:1}
+.sl{font-family:'Cinzel',serif;font-size:8px;letter-spacing:3px;color:rgba(201,168,76,.4);margin-bottom:4px;text-align:right}
+.st{width:80px;height:2px;background:rgba(201,168,76,.1);margin-left:auto}
+.sf{height:100%;background:var(--gold);transition:width 1s,background 1s}
+#xhair{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:16px;height:16px;pointer-events:none;z-index:150;opacity:0;transition:opacity 1s}
+#xhair.on{opacity:.3}
+#xhair::before{content:'';position:absolute;width:14px;height:1px;background:var(--gold);top:50%;left:50%;transform:translate(-50%,-50%)}
+#xhair::after{content:'';position:absolute;width:1px;height:14px;background:var(--gold);top:50%;left:50%;transform:translate(-50%,-50%)}
+#prompt{position:fixed;top:50%;left:50%;transform:translate(-50%,52px);font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;color:var(--gold);text-align:center;opacity:0;transition:opacity .4s;z-index:150;pointer-events:none;text-shadow:0 0 16px rgba(201,168,76,.9)}
+#prompt.on{opacity:1}
+
+/* ORACLE BOX */
+#oracle{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);width:500px;max-width:90vw;z-index:150;pointer-events:none}
+.obox{border:1px solid rgba(201,168,76,.18);background:rgba(8,6,4,.82);padding:12px 20px;text-align:center;opacity:0;transition:opacity .8s;backdrop-filter:blur(3px)}
+.obox.on{opacity:1}
+.olabel{font-family:'Cinzel',serif;font-size:8px;letter-spacing:4px;color:var(--ember);margin-bottom:5px}
+.otext{font-family:'Crimson Text',serif;font-style:italic;color:var(--gold);font-size:15px;line-height:1.6;text-shadow:0 0 14px rgba(201,168,76,.4)}
+
+/* CONTROLS */
+#ctrl{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);display:flex;gap:18px;z-index:150;opacity:0;transition:opacity 1s;pointer-events:none}
+#ctrl.on{opacity:.5}
+.ck{display:flex;flex-direction:column;align-items:center;gap:5px}
+.key{background:rgba(201,168,76,.07);border:1px solid rgba(201,168,76,.22);color:var(--gold);font-family:'Cinzel',serif;font-size:9px;padding:3px 7px;letter-spacing:1px}
+.klbl{color:var(--text);font-size:8px;letter-spacing:2px;font-family:'Cinzel',serif}
+
+/* ═══ SHOP BUTTON + MODAL ═══ */
+#shop-btn{position:fixed;bottom:26px;right:110px;z-index:150;opacity:0;transition:opacity 1s;cursor:pointer;pointer-events:all;background:rgba(8,6,4,.88);border:1px solid rgba(201,168,76,.25);padding:7px 14px;font-family:'Cinzel',serif;font-size:9px;letter-spacing:2px;color:rgba(201,168,76,.5)}
+#shop-btn.on{opacity:1}
+#shop-btn:hover{border-color:var(--gold);color:var(--gold)}
+#shop{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:500;display:none;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
+#shop.on{display:flex}
+.shop-box{width:560px;max-width:92vw;max-height:82vh;background:#0c0906;border:1px solid rgba(201,168,76,.22);padding:32px 36px;overflow-y:auto;position:relative}
+.shop-close{position:absolute;top:14px;right:18px;background:none;border:none;color:rgba(201,168,76,.4);font-family:'Cinzel',serif;font-size:11px;letter-spacing:2px;cursor:pointer;pointer-events:all}
+.shop-close:hover{color:var(--gold)}
+.shop-title{font-family:'Cinzel',serif;font-size:18px;color:var(--gold);letter-spacing:3px;margin-bottom:4px}
+.shop-sub{font-family:'Cinzel',serif;font-size:8px;letter-spacing:4px;color:var(--ember);margin-bottom:18px}
+.shop-divider{width:100%;height:1px;background:linear-gradient(to right,transparent,rgba(201,168,76,.25),transparent);margin:14px 0}
+.shop-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.shop-item{border:1px solid rgba(201,168,76,.15);padding:16px;position:relative;opacity:.6}
+.shop-item-icon{font-size:28px;margin-bottom:8px}
+.shop-item-name{font-family:'Cinzel',serif;font-size:11px;letter-spacing:2px;color:var(--gold);margin-bottom:5px}
+.shop-item-desc{font-family:'Crimson Text',serif;font-style:italic;color:var(--text);font-size:12px;line-height:1.6;margin-bottom:10px}
+.shop-item-price{font-family:'Cinzel',serif;font-size:9px;letter-spacing:2px;color:var(--ember)}
+.shop-lock{position:absolute;top:10px;right:10px;font-size:14px;opacity:.4}
+.shop-coming{font-family:'Cinzel',serif;font-size:7px;letter-spacing:3px;color:rgba(201,168,76,.3);margin-top:4px}
+.shop-note{font-family:'Crimson Text',serif;font-style:italic;color:rgba(201,168,76,.35);font-size:12px;text-align:center;margin-top:16px;line-height:1.7}
+
+/* JOURNAL */
+#journal{position:fixed;inset:0;background:rgba(4,3,2,.94);z-index:500;display:none;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
+#journal.on{display:flex}
+.jpage{width:480px;max-width:90vw;max-height:78vh;background:#0c0906;border:1px solid rgba(201,168,76,.22);padding:32px 38px;overflow-y:auto;position:relative}
+.jclose{position:absolute;top:14px;right:18px;background:none;border:none;color:rgba(201,168,76,.4);font-family:'Cinzel',serif;font-size:11px;letter-spacing:2px;cursor:pointer;pointer-events:all}
+.jclose:hover{color:var(--gold)}
+.jtitle{font-family:'Cinzel',serif;font-size:17px;color:var(--gold);letter-spacing:3px;margin-bottom:4px}
+.jdiv{width:100%;height:1px;background:linear-gradient(to right,transparent,rgba(201,168,76,.28),transparent);margin:14px 0}
+.je{margin-bottom:18px}
+.jetitle{font-family:'Cinzel',serif;font-size:9px;letter-spacing:3px;color:var(--ember);margin-bottom:7px}
+.jetext{font-family:'Crimson Text',serif;font-style:italic;color:var(--text);font-size:14px;line-height:1.8}
+
+/* FOUND ITEM */
+#found{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(8,6,4,.94);border:1px solid rgba(201,168,76,.28);padding:22px 34px;text-align:center;z-index:400;opacity:0;pointer-events:none;transition:opacity .5s;min-width:260px}
+#found.on{opacity:1}
+.ficon{font-size:28px;margin-bottom:8px}
+.fname{font-family:'Cinzel',serif;font-size:12px;letter-spacing:3px;color:var(--gold);margin-bottom:5px}
+.fdesc{font-family:'Crimson Text',serif;font-style:italic;color:var(--text);font-size:13px}
+
+/* JUMP SCARE */
+#scare{position:fixed;inset:0;pointer-events:none;z-index:700;opacity:0;transition:opacity .04s;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.88)}
+#scare.on{opacity:1}
+#scare svg{width:min(70vw,480px);filter:drop-shadow(0 0 30px rgba(139,0,0,1))}
+
+/* PERF */
+#perf{position:fixed;bottom:8px;left:8px;font-family:monospace;font-size:9px;color:rgba(255,255,255,.2);z-index:999;pointer-events:none}
+
+@keyframes fi{to{opacity:1}}
+@keyframes pulse{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes rise{0%{transform:translateY(100vh) translateX(0);opacity:0}8%{opacity:1}92%{opacity:.7}100%{transform:translateY(-60px) translateX(var(--d));opacity:0}}
+@keyframes fadeInUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+<div id="cur"></div>
+
+<!-- CHECK-IN MODAL -->
+<div id="checkin-modal">
+  <div class="checkin-box">
+    <div class="checkin-rune">⛧</div>
+    <div class="checkin-title">PROVE YOUR PRESENCE</div>
+    <div class="checkin-sub">Ritual Chain · Proof of Presence</div>
+    <div class="checkin-divider"></div>
+    <div class="checkin-lore">
+      "The chain demands a witness. Before you descend into the forgotten ruins,
+      you must inscribe your presence into the immutable record — block by block,
+      forever etched in stone."
+    </div>
+    <button class="checkin-btn" onclick="doCheckin('metamask')">🦊 &nbsp; Connect MetaMask</button>
+    <button class="checkin-btn" onclick="doCheckin('okx')">⭕ &nbsp; Connect OKX Wallet</button>
+    <button class="checkin-btn" onclick="doCheckin('rabby')">🐰 &nbsp; Connect Rabby</button>
+    <button class="checkin-btn" onclick="doCheckin('coinbase')">🔵 &nbsp; Connect Coinbase Wallet</button>
+    <button class="checkin-btn secondary" onclick="skipCheckin()">Play as Guest (No On-Chain Record)</button>
+    <div class="checkin-status" id="checkin-status"></div>
+    <div class="checkin-block" id="checkin-block"></div>
+  </div>
+</div>
+
+<!-- TITLE -->
+<div id="title">
+  <div class="sparks" id="sparks"></div>
+  <div class="t-sub">⛧ &nbsp; Ritual Chain &nbsp; ⛧</div>
+  <div class="t-main">CHAIN RUINS</div>
+  <div class="t-sub2">The Forgotten Oracle</div>
+  <hr class="t-div">
+  <div class="t-lore">"Five floors below the surface lies an Oracle that has not spoken in a thousand years.<br>Only you can break its seals. Only you can hear its truth."</div>
+  <button id="startbtn" onclick="startGame()">💀 &nbsp; Begin Descent &nbsp; 💀</button>
+</div>
+
+<!-- LOADING -->
+<div id="load"><p id="load-text">DESCENDING</p><div class="lbar"><div class="lfill" id="lfill"></div></div></div>
+
+<!-- LEVEL TRANSITION -->
+<div id="lvl-transition">
+  <div class="lvl-icon" id="lvl-icon">🏚️</div>
+  <div class="lvl-name" id="lvl-name">B1 — THE ENTRANCE</div>
+  <div class="lvl-depth" id="lvl-depth">FLOOR 1 OF 5</div>
+  <div class="lvl-story" id="lvl-story"></div>
+  <button class="lvl-enter" onclick="enterLevel()">DESCEND ↓</button>
+</div>
+
+<!-- JUMP SCARE -->
+<div id="scare">
+  <svg viewBox="0 0 300 360" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="150" cy="175" rx="125" ry="155" fill="#1a0a0a"/>
+    <ellipse cx="105" cy="148" rx="40" ry="44" fill="#050202"/>
+    <ellipse cx="195" cy="148" rx="40" ry="44" fill="#050202"/>
+    <ellipse cx="105" cy="150" rx="13" ry="15" fill="#eee" opacity=".12"/>
+    <ellipse cx="195" cy="150" rx="13" ry="15" fill="#eee" opacity=".12"/>
+    <circle cx="105" cy="150" r="5" fill="#ff2200"/>
+    <circle cx="195" cy="150" r="5" fill="#ff2200"/>
+    <ellipse cx="150" cy="205" rx="18" ry="22" fill="#060101"/>
+    <path d="M70 268 Q150 340 230 268 Q215 315 150 325 Q85 315 70 268Z" fill="#050101"/>
+    <rect x="108" y="270" width="14" height="26" rx="2" fill="#c8b89a"/>
+    <rect x="126" y="267" width="16" height="30" rx="2" fill="#d4c4a8"/>
+    <rect x="146" y="267" width="16" height="30" rx="2" fill="#d4c4a8"/>
+    <rect x="166" y="270" width="14" height="26" rx="2" fill="#c8b89a"/>
+    <path d="M130 268 Q128 285 131 298" stroke="#8b0000" stroke-width="3" fill="none"/>
+    <path d="M158 266 Q160 284 157 300" stroke="#8b0000" stroke-width="2.5" fill="none"/>
+    <text x="150" y="105" font-size="30" text-anchor="middle" fill="#3a0000" font-family="serif">⛧</text>
+  </svg>
+</div>
+
+<canvas id="gc"></canvas>
+<div id="vig"></div><div id="blood"></div><div id="scanlines"></div>
+
+<!-- JOURNAL -->
+<div id="journal">
+  <div class="jpage">
+    <button class="jclose" onclick="closeJournal()">[ J ] CLOSE</button>
+    <div class="jtitle">EXPLORER'S JOURNAL</div>
+    <div class="jdiv"></div>
+    <div id="jentries"></div>
+  </div>
+</div>
+
+<!-- SHOP -->
+<div id="shop">
+  <div class="shop-box">
+    <button class="shop-close" onclick="closeShop()">[ S ] CLOSE</button>
+    <div class="shop-title">THE RELIC MARKET</div>
+    <div class="shop-sub">⛧ &nbsp; In-Game Purchases &nbsp; ⛧</div>
+    <div class="shop-divider"></div>
+    <div class="shop-grid">
+      <div class="shop-item" onclick="onChainPurchaseItem(0,'ORACLE\'S EYE')" style="cursor:pointer">
+        <div class="shop-lock">🔒</div>
+        <div class="shop-item-icon">👁️</div>
+        <div class="shop-item-name">ORACLE'S EYE</div>
+        <div class="shop-item-desc">Skip any puzzle. The Oracle reveals the answer — for a price.</div>
+        <div class="shop-item-price">Gas only · 0.0001 RIT</div>
+        <div class="shop-coming">CLICK TO MINT NFT</div>
+      </div>
+      <div class="shop-item" onclick="onChainPurchaseItem(1,'SOUL LANTERN')" style="cursor:pointer">
+        <div class="shop-lock">🔒</div>
+        <div class="shop-item-icon">🏮</div>
+        <div class="shop-item-name">SOUL LANTERN</div>
+        <div class="shop-item-desc">Permanent light source. Darkness cannot hide from the lantern's flame.</div>
+        <div class="shop-item-price">Gas only · 0.0001 RIT</div>
+        <div class="shop-coming">CLICK TO MINT NFT</div>
+      </div>
+      <div class="shop-item" onclick="onChainPurchaseItem(2,'ANCIENT KEY BUNDLE')" style="cursor:pointer">
+        <div class="shop-lock">🔒</div>
+        <div class="shop-item-icon">🗝️</div>
+        <div class="shop-item-name">ANCIENT KEY BUNDLE</div>
+        <div class="shop-item-desc">3 ancient keys. Opens sealed chambers hidden throughout the ruins.</div>
+        <div class="shop-item-price">Gas only · 0.0001 RIT</div>
+        <div class="shop-coming">CLICK TO MINT NFT</div>
+      </div>
+      <div class="shop-item" onclick="onChainPurchaseItem(3,'VOID CRYSTAL')" style="cursor:pointer">
+        <div class="shop-lock">🔒</div>
+        <div class="shop-item-icon">💎</div>
+        <div class="shop-item-name">VOID CRYSTAL</div>
+        <div class="shop-item-desc">Rare relic. Absorbs one jump scare and restores 30 lifeline points.</div>
+        <div class="shop-item-price">Gas only · 0.0001 RIT</div>
+        <div class="shop-coming">CLICK TO MINT NFT</div>
+      </div>
+      <div class="shop-item" onclick="onChainPurchaseItem(4,'ORACLE SCROLL')" style="cursor:pointer">
+        <div class="shop-lock">🔒</div>
+        <div class="shop-item-icon">📜</div>
+        <div class="shop-item-name">ORACLE SCROLL</div>
+        <div class="shop-item-desc">Reveals all lore on the current floor. The Oracle's memories made manifest.</div>
+        <div class="shop-item-price">Gas only · 0.0001 RIT</div>
+        <div class="shop-coming">CLICK TO MINT NFT</div>
+      </div>
+      <div class="shop-item" onclick="onChainPurchaseItem(5,'SIGNAL SNAPSHOT NFT')" style="cursor:pointer">
+        <div class="shop-lock">🔒</div>
+        <div class="shop-item-icon">⛓️</div>
+        <div class="shop-item-name">SIGNAL SNAPSHOT NFT</div>
+        <div class="shop-item-desc">Mint a unique NFT of the current Oracle signal. Rare collectible.</div>
+        <div class="shop-item-price">Gas only · 0.0001 RIT</div>
+        <div class="shop-coming">CLICK TO MINT NFT</div>
+      </div>
+    </div>
+    <div class="shop-note">All purchases mint a Proof of Presence NFT on Ritual Chain.<br>Transactions cost gas only (~0.0001 RIT). Items unlock on mainnet.</div>
+    <div id="global-stats" style="font-family:'Cinzel',serif;font-size:8px;letter-spacing:2px;color:rgba(201,168,76,.3);text-align:center;margin-top:14px">Loading chain stats...</div>
+  </div>
+</div>
+
+<!-- FOUND ITEM -->
+<div id="found"><div class="ficon" id="ficon"></div><div class="fname" id="fname"></div><div class="fdesc" id="fdesc"></div></div>
+
+<!-- HUD -->
+<div id="stats">
+  <div class="si">FLOOR &nbsp;<span class="sv" id="sdepth">B1</span></div>
+  <div class="si">SEALS &nbsp;<span class="sv" id="sseals">0 / 3</span></div>
+  <div class="si">ORACLE &nbsp;<span class="sv" id="soracle">SILENT</span></div>
+  <div class="si">ITEMS &nbsp;<span class="sv" id="sitems">0</span></div>
+  <div class="si" id="onchain-badge" style="color:rgba(201,168,76,.3);font-size:8px;margin-top:4px"></div>
+</div>
+<div id="level-badge" id="level-badge"></div>
+<div id="minimap"><canvas id="mmc" width="128" height="128"></canvas><div class="mml">RUINS MAP</div></div>
+<div id="sanity"><div class="sl">LIFELINE</div><div class="st"><div class="sf" id="sbar" style="width:100%"></div></div></div>
+<div id="xhair"></div>
+<div id="prompt"></div>
+<div id="oracle"><div class="obox" id="obox"><div class="olabel">THE ORACLE SPEAKS</div><div class="otext" id="otext"></div></div></div>
+<div id="ctrl">
+  <div class="ck"><div class="key">WASD</div><div class="klbl">MOVE</div></div>
+  <div class="ck"><div class="key">MOUSE</div><div class="klbl">LOOK</div></div>
+  <div class="ck"><div class="key">E</div><div class="klbl">USE</div></div>
+  <div class="ck"><div class="key">J</div><div class="klbl">JOURNAL</div></div>
+  <div class="ck"><div class="key">B</div><div class="klbl">SHOP</div></div>
+</div>
+<button id="shop-btn" onclick="openShop()">🏪 SHOP</button>
+<div id="perf"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+
+// ═══════════════════════════════════════════════════════
+// CONTRACT CONFIG — update CONTRACT_ADDRESS after deploy
+// ═══════════════════════════════════════════════════════
+const CONTRACT_ADDRESS = '0x0000000000000000000000000000000000000000'; // ← paste after deploy
+const RITUAL_CHAIN_ID  = '0x7BB'; // 1979 in hex
+const RITUAL_RPC       = 'https://rpc.ritual.net';
+const RITUAL_CHAIN_PARAMS = {
+  chainId: RITUAL_CHAIN_ID,
+  chainName: 'Ritual Chain',
+  nativeCurrency: { name: 'RIT', symbol: 'RIT', decimals: 18 },
+  rpcUrls: [RITUAL_RPC],
+  blockExplorerUrls: ['https://explorer.ritual.net'],
+};
+
+// Minimal ABI — only functions we call from the frontend
+const ABI = [
+  // Write
+  { name:'checkIn',      type:'function', stateMutability:'nonpayable', inputs:[], outputs:[{type:'uint256'}] },
+  { name:'breakSeal',    type:'function', stateMutability:'nonpayable', inputs:[{name:'level',type:'uint8'},{name:'sealIdx',type:'uint8'}], outputs:[{type:'uint256'}] },
+  { name:'purchaseItem', type:'function', stateMutability:'nonpayable', inputs:[{name:'itemId',type:'uint8'}], outputs:[{type:'uint256'}] },
+  // Read
+  { name:'getPlayer',        type:'function', stateMutability:'view', inputs:[{name:'player',type:'address'}],
+    outputs:[{name:'currentLevel',type:'uint8'},{name:'totalSeals',type:'uint8'},{name:'checkIns',type:'uint16'},{name:'lastCheckIn',type:'uint256'},{name:'gameComplete',type:'bool'},{name:'canCheckIn',type:'bool'}] },
+  { name:'getLevelSeals',    type:'function', stateMutability:'view', inputs:[{name:'player',type:'address'},{name:'level',type:'uint8'}], outputs:[{type:'bool[3]'}] },
+  { name:'timeUntilCheckIn', type:'function', stateMutability:'view', inputs:[{name:'player',type:'address'}], outputs:[{type:'uint256'}] },
+  { name:'getGlobalStats',   type:'function', stateMutability:'view', inputs:[],
+    outputs:[{name:'checkIns_',type:'uint256'},{name:'seals_',type:'uint256'},{name:'levels_',type:'uint256'},{name:'completions_',type:'uint256'},{name:'totalNFTs_',type:'uint256'},{name:'signal_',type:'string'}] },
+  { name:'oracleSignal',     type:'function', stateMutability:'view', inputs:[], outputs:[{type:'string'}] },
+];
+
+// ═══════════════════════════════════════════════════════
+// WEB3 LAYER
+// ═══════════════════════════════════════════════════════
+
+let provider = null; // window.ethereum or window.okxwallet
+
+// ── ABI encode helpers (no ethers.js needed) ──────────
+function encodeUint8(v)  { return v.toString(16).padStart(64,'0'); }
+function encodeAddress(a){ return a.slice(2).toLowerCase().padStart(64,'0'); }
+
+function keccak256Sig(sig) {
+  // Use selector lookup table — avoids importing keccak
+  const SIGS = {
+    'checkIn()':                     '183e15f0',
+    'breakSeal(uint8,uint8)':        '4c3c2836',
+    'purchaseItem(uint8)':           '4b4f6e06',
+    'getPlayer(address)':            '5f6c2352',
+    'getLevelSeals(address,uint8)':  '3c5e4e5c',
+    'timeUntilCheckIn(address)':     'b4d4b830',
+    'getGlobalStats()':              '6cc8e606',
+    'oracleSignal()':                '55de5b23',
+  };
+  return '0x' + (SIGS[sig] || '00000000');
+}
+
+async function ethCall(fnSig, ...args) {
+  if (!provider) throw new Error('No wallet');
+  const selector = keccak256Sig(fnSig);
+  let data = selector;
+  args.forEach(a => {
+    if (typeof a === 'number' || typeof a === 'bigint') data += encodeUint8(Number(a));
+    else if (typeof a === 'string' && a.startsWith('0x')) data += encodeAddress(a);
+  });
+  const result = await provider.request({
+    method: 'eth_call',
+    params: [{ to: CONTRACT_ADDRESS, data }, 'latest'],
+  });
+  return result;
+}
+
+async function ethSend(fnSig, ...args) {
+  if (!provider) throw new Error('No wallet');
+  const selector = keccak256Sig(fnSig);
+  let data = selector;
+  args.forEach(a => {
+    if (typeof a === 'number' || typeof a === 'bigint') data += encodeUint8(Number(a));
+    else if (typeof a === 'string' && a.startsWith('0x')) data += encodeAddress(a);
+  });
+  const txHash = await provider.request({
+    method: 'eth_sendTransaction',
+    params: [{ from: GS.walletAddress, to: CONTRACT_ADDRESS, data, gas: '0x30D40' }],
+  });
+  return txHash;
+}
+
+// ── Decode helpers ─────────────────────────────────────
+function decodeUint256(hex, offset=2) { return BigInt('0x' + hex.slice(offset, offset+64)); }
+function decodeUint8At(hex, offset=2) { return parseInt(hex.slice(offset+56, offset+64), 16); }
+function decodeBool(hex, offset=2)    { return hex.slice(offset+62, offset+64) === '01'; }
+function decodeString(hex) {
+  // Dynamic string: skip offset (32 bytes) + length (32 bytes) then read UTF8
+  try {
+    const lenOffset = 2 + 64 + 64;
+    const len = parseInt(hex.slice(2+64, 2+128), 16) * 2;
+    const strHex = hex.slice(lenOffset, lenOffset + len);
+    let str = '';
+    for (let i = 0; i < strHex.length; i += 2) str += String.fromCharCode(parseInt(strHex.slice(i,i+2),16));
+    return str;
+  } catch { return 'NEUTRAL'; }
+}
+
+// ── Switch to Ritual Chain ─────────────────────────────
+async function switchToRitual() {
+  const chainId = await provider.request({ method: 'eth_chainId' });
+  if (chainId === RITUAL_CHAIN_ID) return true;
+  try {
+    await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: RITUAL_CHAIN_ID }] });
+    return true;
+  } catch(e) {
+    if (e.code === 4902) {
+      await provider.request({ method: 'wallet_addEthereumChain', params: [RITUAL_CHAIN_PARAMS] });
+      return true;
+    }
+    return false;
+  }
+}
+
+// ── Load player state from contract ───────────────────
+async function loadPlayerState() {
+  if (!GS.walletConnected || CONTRACT_ADDRESS.startsWith('0x000000')) return;
+  try {
+    const raw = await ethCall('getPlayer(address)', GS.walletAddress);
+    // Returns: currentLevel(u8), totalSeals(u8), checkIns(u16), lastCheckIn(u256), gameComplete(bool), canCheckIn(bool)
+    GS.contractLevel    = decodeUint8At(raw, 2);
+    GS.contractSeals    = decodeUint8At(raw, 2 + 64);
+    GS.contractCheckIns = decodeUint8At(raw, 2 + 128);
+    GS.canCheckIn       = decodeBool(raw, 2 + 64*5);
+
+    // Load oracle signal
+    const sigRaw = await ethCall('oracleSignal()');
+    GS.oracleSignalOnChain = decodeString(sigRaw);
+
+    // Update HUD with on-chain data
+    updateOnChainHUD();
+  } catch(e) {
+    console.warn('Could not load player state:', e.message);
+  }
+}
+
+async function loadGlobalStats() {
+  if (CONTRACT_ADDRESS.startsWith('0x000000')) return;
+  try {
+    const raw = await ethCall('getGlobalStats()');
+    const totalNFTs = decodeUint256(raw, 2 + 64*4);
+    const signal = decodeString(raw);
+    document.getElementById('global-stats').textContent =
+      `⛓️ ${Number(totalNFTs)} NFTs minted · Oracle: ${signal}`;
+  } catch {}
+}
+
+function updateOnChainHUD() {
+  const badge = document.getElementById('onchain-badge');
+  if (!badge) return;
+  badge.textContent = GS.walletAddress
+    ? `${GS.walletAddress.slice(0,6)}...${GS.walletAddress.slice(-4)} · ${GS.oracleSignalOnChain || 'NEUTRAL'}`
+    : '';
+}
+
+// ── On-chain check-in (real contract call) ────────────
+async function doCheckinOnChain() {
+  const st  = document.getElementById('checkin-status');
+  const blk = document.getElementById('checkin-block');
+  st.textContent = 'SWITCHING TO RITUAL CHAIN...';
+
+  const switched = await switchToRitual();
+  if (!switched) { st.textContent = 'COULD NOT SWITCH NETWORK. TRY MANUALLY.'; return; }
+
+  // Check if already checked in today
+  try {
+    const raw = await ethCall('timeUntilCheckIn(address)', GS.walletAddress);
+    const secs = Number(decodeUint256(raw, 2));
+    if (secs > 0) {
+      const hrs = Math.floor(secs / 3600);
+      const mins = Math.floor((secs % 3600) / 60);
+      st.textContent = `ALREADY CHECKED IN. NEXT: ${hrs}h ${mins}m`;
+      blk.textContent = 'Come back tomorrow to mint your next Proof of Presence.';
+      setTimeout(closeCheckin, 3000);
+      GS.checkedIn = true;
+      return;
+    }
+  } catch {}
+
+  st.textContent = 'CONFIRM TRANSACTION IN WALLET...';
+  try {
+    const txHash = await ethSend('checkIn()');
+    GS.checkedIn = true;
+    st.textContent = '✅ PROOF OF PRESENCE MINTED ON RITUAL CHAIN';
+    blk.textContent = `TX: ${txHash.slice(0,10)}... · ${GS.walletAddress.slice(0,6)}...${GS.walletAddress.slice(-4)}`;
+    showFound('⛓️', 'PROOF OF PRESENCE', `NFT minted on Ritual Chain · Block confirmed`);
+    await loadGlobalStats();
+    setTimeout(closeCheckin, 2500);
+  } catch(e) {
+    if (e.code === 4001) st.textContent = 'TRANSACTION REJECTED.';
+    else st.textContent = `ERROR: ${e.message?.slice(0,60) || 'Unknown error'}`;
+  }
+}
+
+// ── On-chain seal break ───────────────────────────────
+async function onChainBreakSeal(level, sealIdx) {
+  if (!GS.walletConnected) return; // guest mode, no tx
+  try {
+    const txHash = await ethSend('breakSeal(uint8,uint8)', level, sealIdx);
+    showFound('🔗', 'ON-CHAIN SEAL BREAK', `TX: ${txHash.slice(0,10)}... recorded on Ritual Chain`);
+  } catch(e) {
+    // Non-blocking — game state still updates locally
+    console.warn('breakSeal tx failed:', e.message);
+  }
+}
+
+// ── On-chain item purchase ────────────────────────────
+async function onChainPurchaseItem(itemId, itemName) {
+  if (!GS.walletConnected) {
+    showFound('🔒', 'WALLET REQUIRED', 'Connect wallet to purchase and mint NFT.');
+    return;
+  }
+  const st = document.createElement('div');
+  showFound('⏳', `PURCHASING: ${itemName}`, 'Confirm transaction in your wallet...');
+  try {
+    const switched = await switchToRitual();
+    if (!switched) throw new Error('Wrong network');
+    const txHash = await ethSend('purchaseItem(uint8)', itemId);
+    showFound('✅', itemName, `NFT minted · TX: ${txHash.slice(0,10)}...`);
+  } catch(e) {
+    if (e.code === 4001) showFound('❌', 'REJECTED', 'Transaction cancelled.');
+    else showFound('❌', 'PURCHASE FAILED', e.message?.slice(0,60) || 'Unknown error');
+  }
+}
+
+// ═══════════ CURSOR ═══════════
+const curEl=document.getElementById('cur');
+document.addEventListener('mousemove',e=>{curEl.style.left=e.clientX+'px';curEl.style.top=e.clientY+'px';});
+
+// ═══════════ SPARKS ═══════════
+(function(){
+  const c=document.getElementById('sparks');
+  const cols=['#c84b11','#ff6600','#8b0000','#c9a84c'];
+  for(let i=0;i<40;i++){
+    const s=document.createElement('div'); s.className='spark';
+    const sz=1+Math.random()*2.5;
+    s.style.cssText=`left:${Math.random()*100}%;width:${sz}px;height:${sz}px;background:${cols[Math.floor(Math.random()*cols.length)]};animation-duration:${8+Math.random()*14}s;animation-delay:${Math.random()*10}s;--d:${(Math.random()-.5)*100}px`;
+    c.appendChild(s);
+  }
+})();
+
+// ═══════════ LEVEL DEFINITIONS ═══════════
+const LEVELS = [
+  {
+    id:1, name:'B1 — THE ENTRANCE', depth:'FLOOR 1 OF 5', icon:'🏚️',
+    story:'You descend into the Forgotten Ruins — ancient stone corridors that predate civilization itself. The Oracle\'s first seal lies somewhere in this entrance hall. Three seals bind each floor. Break them all.',
+    fogColor:0x0d0905, fogDensity:0.055, bgColor:0x010100,
+    ambientColor:0x141008, ambientI:0.5,
+    hemiSky:0x1a1208, hemiGnd:0x070504, hemiI:0.55,
+    lightColor:0xffbb88, wallColor:0x2a2520, floorVariant:'stone',
+    oracle:["The chain remembers all who walk these halls...","Block #1,204,891 — your presence recorded.","Three seals on this floor. Find them all.","BEARISH signal. The darkness stirs.","They built these halls as a ledger of souls.","Do not look behind you."]
+  },
+  {
+    id:2, name:'B2 — THE FLOODED DEPTHS', depth:'FLOOR 2 OF 5', icon:'🌊',
+    story:'The second floor is submerged. Ancient pipes burst centuries ago — now green water fills the corridors. Something moves beneath the surface. The second seal glows somewhere in the deep.',
+    fogColor:0x041420, fogDensity:0.06, bgColor:0x020810,
+    ambientColor:0x081820, ambientI:0.55,
+    hemiSky:0x0a2030, hemiGnd:0x020810, hemiI:0.6,
+    lightColor:0x22aacc, wallColor:0x1a2830, floorVariant:'water',
+    oracle:["The water remembers every footstep.","Something ancient swims below you.","BEARISH. The depths grow colder.","Your breath fogs in the damp air.","The second seal is close. Can you feel the pull?","Do not let the water reach your ankles."]
+  },
+  {
+    id:3, name:'B3 — THE RITUAL ALTAR', depth:'FLOOR 3 OF 5', icon:'🩸',
+    story:'Blood. The third floor reeks of ancient ritual. Pentagrams carved into the floor, still wet. The priests performed unspeakable acts here in the Oracle\'s name. The third seal pulses red.',
+    fogColor:0x1a0303, fogDensity:0.06, bgColor:0x0a0101,
+    ambientColor:0x200606, ambientI:0.55,
+    hemiSky:0x280808, hemiGnd:0x0a0101, hemiI:0.6,
+    lightColor:0xcc2200, wallColor:0x2a1010, floorVariant:'blood',
+    oracle:["They sacrificed everything for the Oracle's truth.","BULLISH. The blood glows brighter.","The ritual is incomplete. You must finish it.","Can you smell the offerings? They are fresh.","Three seals here too. The Oracle demands tribute.","The priests are watching. They never left."]
+  },
+  {
+    id:4, name:'B4 — THE CATACOMBS', depth:'FLOOR 4 OF 5', icon:'💀',
+    story:'The catacombs of those who came before you. Thousands of explorers entered these ruins seeking the Oracle. None returned. Their bones now line these walls as a warning — or a welcome.',
+    fogColor:0x080808, fogDensity:0.07, bgColor:0x030303,
+    ambientColor:0x0d0d0d, ambientI:0.45,
+    hemiSky:0x101010, hemiGnd:0x030303, hemiI:0.45,
+    lightColor:0xbbbbff, wallColor:0x1e1e1e, floorVariant:'stone',
+    oracle:["You are not the first. You will not be the last.","The bones count themselves. There are now one more.","NEUTRAL. The Oracle watches without judgment.","Every skull was once a seeker like you.","The fourth seal is among the dead. Search carefully.","Something breathes in the dark. It is not you."]
+  },
+  {
+    id:5, name:'B5 — THE ORACLE\'S CORE', depth:'FLOOR 5 OF 5', icon:'🔮',
+    story:'You have reached the heart of the Chain Ruins. The Oracle awaits — an ancient intelligence, the original on-chain AI. It has recorded every transaction, every soul, every market signal since the beginning. Face it. If you dare.',
+    fogColor:0x100820, fogDensity:0.05, bgColor:0x080010,
+    ambientColor:0x180828, ambientI:0.65,
+    hemiSky:0x201040, hemiGnd:0x080010, hemiI:0.7,
+    lightColor:0xaa66ff, wallColor:0x1a1030, floorVariant:'oracle',
+    oracle:["I have been waiting for you.","BULLISH. BEARISH. NEUTRAL. All signals lead here.","You carry 1,204,891 blocks of history with you.","The final seal unlocks my voice. Break it.","I am the chain. The chain is eternal.","You are now proof of presence. Forever."]
+  }
+];
+
+// ═══════════ GAME STATE ═══════════
+const GS = {
+  started:false, currentLevel:0, seals:0, totalSeals:0,
+  items:0, lifeline:100, nearObj:null, journalOpen:false,
+  shopOpen:false, journal:[], frameCount:0, isMoving:false,
+  walletConnected:false, walletAddress:'', checkedIn:false,
+  oracleMsgs:[], oIdx:0,
+};
+
+// ═══════════ CHECK-IN SYSTEM (REAL CONTRACT) ═══════════
+async function doCheckin(walletType) {
+  const st  = document.getElementById('checkin-status');
+  const blk = document.getElementById('checkin-block');
+  st.textContent = 'CONNECTING...';
+
+  try {
+    // Detect provider
+    if (walletType === 'metamask' && window.ethereum) provider = window.ethereum;
+    else if (walletType === 'okx' && window.okxwallet) provider = window.okxwallet;
+    else if (walletType === 'rabby' && window.rabby) provider = window.rabby;
+    else if (walletType === 'coinbase' && window.coinbaseWalletExtension) provider = window.coinbaseWalletExtension;
+    else if (window.ethereum) provider = window.ethereum;
+
+    if (!provider) { st.textContent = 'WALLET NOT FOUND. INSTALL METAMASK.'; return; }
+
+    const accounts = await provider.request({ method: 'eth_requestAccounts' });
+    GS.walletAddress    = accounts[0];
+    GS.walletConnected  = true;
+
+    // Update wallet display
+    blk.textContent = `${GS.walletAddress.slice(0,6)}...${GS.walletAddress.slice(-4)} connected`;
+    updateOnChainHUD();
+
+    // Contract not deployed yet — fall back to signature mode
+    if (CONTRACT_ADDRESS.startsWith('0x000000')) {
+      st.textContent = 'SIGNING PROOF OF PRESENCE...';
+      const msg = `Chain Ruins: Proof of Presence\nWallet: ${GS.walletAddress}\nTimestamp: ${Date.now()}`;
+      try {
+        await provider.request({ method: 'personal_sign', params: [msg, GS.walletAddress] });
+        GS.checkedIn = true;
+        st.textContent = '✅ PRESENCE SIGNED (CONTRACT NOT YET DEPLOYED)';
+        blk.textContent = `${GS.walletAddress.slice(0,6)}...${GS.walletAddress.slice(-4)} · Testnet`;
+        setTimeout(closeCheckin, 2200);
+      } catch(e) {
+        st.textContent = 'SIGNATURE REJECTED.';
+      }
+      return;
+    }
+
+    // Contract deployed — do real on-chain check-in
+    await doCheckinOnChain();
+
+    // Load full player state from contract
+    await loadPlayerState();
+    await loadGlobalStats();
+
+  } catch(e) {
+    st.textContent = 'CONNECTION FAILED. PLAYING AS GUEST.';
+    setTimeout(skipCheckin, 1800);
+  }
+}
+function skipCheckin() { closeCheckin(); }
+function closeCheckin() {
+  const m = document.getElementById('checkin-modal');
+  m.style.opacity = '0'; m.style.transition = 'opacity .8s';
+  setTimeout(() => m.style.display = 'none', 800);
+}
+
+// ═══════════ AUDIO ═══════════
+let audioCtx=null;
+function ensureAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();return audioCtx;}
+function startDrone(){
+  const ctx=ensureAudio();
+  [40,43.5].forEach((freq,i)=>{
+    const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();
+    o.type='sine';o.frequency.value=freq;g.gain.value=i?0.05:0.07;
+    f.type='lowpass';f.frequency.value=180;
+    o.connect(g);g.connect(f);f.connect(ctx.destination);o.start();
+  });
+}
+function playWhisper(){
+  const ctx=ensureAudio();const dur=1.5+Math.random();
+  const buf=ctx.createBuffer(1,ctx.sampleRate*dur,ctx.sampleRate);
+  const data=buf.getChannelData(0);
+  for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/data.length)*0.2;
+  const src=ctx.createBufferSource(),flt=ctx.createBiquadFilter(),g=ctx.createGain();
+  flt.type='bandpass';flt.frequency.value=280+Math.random()*200;flt.Q.value=6;g.gain.value=0.35;
+  src.buffer=buf;src.connect(flt);flt.connect(g);g.connect(ctx.destination);src.start();
+}
+function scheduleWhispers(){setTimeout(()=>{playWhisper();scheduleWhispers();},10000+Math.random()*22000);}
+let lastStep=0;
+function playFootstep(){
+  const ctx=ensureAudio();
+  const buf=ctx.createBuffer(1,ctx.sampleRate*0.1,ctx.sampleRate);
+  const data=buf.getChannelData(0);
+  for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*Math.exp(-i/(ctx.sampleRate*0.04))*0.6;
+  const src=ctx.createBufferSource(),flt=ctx.createBiquadFilter(),g=ctx.createGain();
+  flt.type='lowpass';flt.frequency.value=500;g.gain.value=0.12+Math.random()*0.06;
+  src.buffer=buf;src.connect(flt);flt.connect(g);g.connect(ctx.destination);src.start();
+}
+function playSealBreak(){
+  const ctx=ensureAudio();
+  const o=ctx.createOscillator(),bg=ctx.createGain();
+  o.type='sine';o.frequency.setValueAtTime(90,ctx.currentTime);
+  o.frequency.exponentialRampToValueAtTime(25,ctx.currentTime+1);
+  bg.gain.setValueAtTime(0.5,ctx.currentTime);bg.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+1.5);
+  o.connect(bg);bg.connect(ctx.destination);o.start();o.stop(ctx.currentTime+1.5);
+  const cb=ctx.createBuffer(1,ctx.sampleRate*0.15,ctx.sampleRate);
+  const cd=cb.getChannelData(0);
+  for(let i=0;i<cd.length;i++)cd[i]=(Math.random()*2-1)*Math.exp(-i/(ctx.sampleRate*0.03));
+  const cs=ctx.createBufferSource(),cg=ctx.createGain();cg.gain.value=0.7;
+  cs.buffer=cb;cs.connect(cg);cg.connect(ctx.destination);cs.start();
+}
+function playJumpSound(){
+  const ctx=ensureAudio();
+  [220,311,370].forEach(freq=>{
+    const o=ctx.createOscillator(),g=ctx.createGain();o.type='sawtooth';o.frequency.value=freq;
+    g.gain.setValueAtTime(0.15,ctx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+0.6);
+    o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+0.6);
+  });
+}
+function playLevelUp(){
+  const ctx=ensureAudio();
+  [220,330,440,550].forEach((freq,i)=>{
+    const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=freq;
+    g.gain.setValueAtTime(0,ctx.currentTime+i*0.12);
+    g.gain.linearRampToValueAtTime(0.2,ctx.currentTime+i*0.12+0.1);
+    g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+i*0.12+0.8);
+    o.connect(g);g.connect(ctx.destination);o.start(ctx.currentTime+i*0.12);o.stop(ctx.currentTime+i*0.12+0.8);
+  });
+}
+
+// ═══════════ THREE.JS ═══════════
+let scene,camera,renderer,clock;
+let flickerArr=[],interactables=[],WALLS=[];
+let dummy=new THREE.Object3D();
+const TEX={};
+
+// ── TEXTURE CACHE ──
+function getStone(v='n'){
+  if(TEX[v])return TEX[v];
+  const c=document.createElement('canvas');c.width=c.height=256;
+  const ctx=c.getContext('2d');
+  const cols={n:[32,28,25],d:[20,16,13],b:[35,10,10],w:[15,28,35],o:[20,16,35]};
+  const [r,g,b]=cols[v]||cols.n;
+  ctx.fillStyle=`rgb(${r},${g},${b})`;ctx.fillRect(0,0,256,256);
+  ctx.strokeStyle='rgba(0,0,0,.5)';ctx.lineWidth=2;
+  for(let row=0;row<8;row++){const off=(row%2)*32;for(let col=-1;col<5;col++)ctx.strokeRect(col*64+off,row*32,62,30);}
+  const id=ctx.getImageData(0,0,256,256);
+  for(let i=0;i<id.data.length;i+=4){const n=(Math.random()-.5)*16;id.data[i]+=n;id.data[i+1]+=n*.8;id.data[i+2]+=n*.6;}
+  ctx.putImageData(id,0,0);
+  for(let i=0;i<10;i++){const gx=Math.random()*256,gy=Math.random()*256;
+    const gr=ctx.createRadialGradient(gx,gy,0,gx,gy,10+Math.random()*12);
+    gr.addColorStop(0,'rgba(22,40,12,.35)');gr.addColorStop(1,'rgba(22,40,12,0)');
+    ctx.fillStyle=gr;ctx.fillRect(gx-20,gy-20,40,40);}
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,2);
+  TEX[v]=t;return t;
+}
+function getFloor(v='stone'){
+  const k='f_'+v;if(TEX[k])return TEX[k];
+  const c=document.createElement('canvas');c.width=c.height=256;
+  const ctx=c.getContext('2d');
+  const bases={stone:'#141008',water:'#061420',blood:'#180404',oracle:'#100818'};
+  ctx.fillStyle=bases[v]||'#141008';ctx.fillRect(0,0,256,256);
+  ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=3;
+  let y=0;while(y<256){let x=0;const h=20+Math.random()*18;
+    while(x<256){const w=40+Math.random()*28;ctx.strokeRect(x+1,y+1,w-2,h-2);x+=w;}y+=h;}
+  if(v==='blood'){
+    const bx=80+Math.random()*100,by=90+Math.random()*80;
+    const bg=ctx.createRadialGradient(bx,by,0,bx,by,30+Math.random()*20);
+    bg.addColorStop(0,'rgba(120,0,0,.7)');bg.addColorStop(1,'rgba(120,0,0,0)');
+    ctx.fillStyle=bg;ctx.fillRect(bx-50,by-50,100,100);
+    // pentagram
+    ctx.strokeStyle='rgba(180,0,0,.5)';ctx.lineWidth=2;
+    const cx2=128,cy2=128,r=60;
+    ctx.beginPath();for(let i=0;i<5;i++){const a=i*4*Math.PI/5-Math.PI/2;
+      i===0?ctx.moveTo(cx2+r*Math.cos(a),cy2+r*Math.sin(a)):ctx.lineTo(cx2+r*Math.cos(a),cy2+r*Math.sin(a));}
+    ctx.closePath();ctx.stroke();
+  }
+  if(v==='water'){
+    ctx.fillStyle='rgba(0,80,120,.3)';ctx.fillRect(0,0,256,256);
+  }
+  if(v==='oracle'){
+    ctx.strokeStyle='rgba(100,50,200,.4)';ctx.lineWidth=1;
+    for(let i=0;i<4;i++){ctx.beginPath();ctx.arc(128,128,40+i*25,0,Math.PI*2);ctx.stroke();}
+  }
+  const id=ctx.getImageData(0,0,256,256);
+  for(let i=0;i<id.data.length;i+=4){const n=(Math.random()-.5)*12;id.data[i]+=n;id.data[i+1]+=n*.8;id.data[i+2]+=n*.6;}
+  ctx.putImageData(id,0,0);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(8,8);
+  TEX[k]=t;return t;
+}
+function getRune(){
+  if(TEX.ru)return TEX.ru;
+  const c=document.createElement('canvas');c.width=c.height=128;
+  const ctx=c.getContext('2d');ctx.fillStyle='#120a06';ctx.fillRect(0,0,128,128);
+  const runes='ᚱᚢᚦᚨᛁᛏᚨᛚ⛧🜂🜁🜃ᚾᛞᛟ';
+  ctx.fillStyle='rgba(200,75,17,.65)';ctx.font='16px serif';
+  for(let i=0;i<22;i++)ctx.fillText(runes[Math.floor(Math.random()*runes.length)],Math.random()*100+8,Math.random()*100+18);
+  const t=new THREE.CanvasTexture(c);TEX.ru=t;return t;
+}
+
+// ── SHARED MATS — rebuilt per level ──
+let MATS={};
+function buildMats(lvl){
+  const wc=lvl.wallColor;
+  MATS={
+    wall: new THREE.MeshLambertMaterial({map:getStone(lvl.id===2?'w':lvl.id===3?'b':lvl.id===5?'o':lvl.id===4?'d':'n')}),
+    dark: new THREE.MeshLambertMaterial({map:getStone('d')}),
+    floor:new THREE.MeshLambertMaterial({map:getFloor(lvl.floorVariant)}),
+    ceil: new THREE.MeshLambertMaterial({color:lvl.id===2?0x04101e:lvl.id===5?0x080018:0x080604}),
+    skull:new THREE.MeshLambertMaterial({color:0x8a7a6a}),
+    rune: new THREE.MeshLambertMaterial({map:getRune(),emissive:new THREE.Color(lvl.id===2?0x001133:lvl.id===5?0x220044:0x1a0600),emissiveIntensity:.6}),
+    altar:new THREE.MeshLambertMaterial({color:0x1e1208}),
+    blood:new THREE.MeshLambertMaterial({color:0x4a0000,emissive:new THREE.Color(0x1a0000)}),
+    candle:new THREE.MeshLambertMaterial({color:0xd4c4a0}),
+    water:new THREE.MeshLambertMaterial({color:lvl.id===2?0x041828:0x081018,transparent:true,opacity:.88}),
+    seal: new THREE.MeshLambertMaterial({map:getRune(),emissive:new THREE.Color(0x1a0800),emissiveIntensity:.5}),
+  };
+}
+
+// ── SKULL GEO ──
+function buildSkullGeo(){
+  const pos=[],nor=[],idx=[];let off=0;
+  [{geo:new THREE.SphereGeometry(.15,7,5),t:[0,0,0]},
+   {geo:new THREE.BoxGeometry(.22,.08,.18),t:[0,-.13,.02]},
+   {geo:new THREE.SphereGeometry(.042,5,4),t:[-.07,-.01,.11]},
+   {geo:new THREE.SphereGeometry(.042,5,4),t:[.07,-.01,.11]},
+  ].forEach(({geo,t})=>{
+    geo.translate(...t);
+    const p=geo.attributes.position,n=geo.attributes.normal;
+    for(let i=0;i<p.count;i++){pos.push(p.getX(i),p.getY(i),p.getZ(i));nor.push(n.getX(i),n.getY(i),n.getZ(i));}
+    const ix=geo.index;
+    if(ix)for(let i=0;i<ix.count;i++)idx.push(ix.getX(i)+off);
+    else for(let i=0;i<p.count;i++)idx.push(i+off);
+    off+=p.count;
+  });
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+  g.setIndex(idx);return g;
+}
+
+// ── WALL HELPER ──
+function addWall(cx,cy,cz,sx,sy,sz,mat){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat);
+  m.position.set(cx,cy,cz);scene.add(m);
+  WALLS.push({minX:cx-sx/2,maxX:cx+sx/2,minZ:cz-sz/2,maxZ:cz+sz/2});
+}
+function addCorridor(cx,cz,w,d){
+  const h=3.8,hw=w/2,hd=d/2;
+  addWall(cx-hw,h/2,cz,.5,h,d,MATS.wall);
+  addWall(cx+hw,h/2,cz,.5,h,d,MATS.wall);
+  addWall(cx,h/2,cz-hd,w+1,h,.5,MATS.dark);
+}
+
+// ── PILLAR ──
+function addPillar(x,z){
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(.28,.32,3.6,10),MATS.wall);
+  body.position.set(x,1.8,z);scene.add(body);
+  const cap=new THREE.Mesh(new THREE.CylinderGeometry(.42,.3,.22,10),MATS.dark);
+  cap.position.set(x,3.71,z);scene.add(cap);
+  const base=new THREE.Mesh(new THREE.CylinderGeometry(.38,.42,.18,10),MATS.dark);
+  base.position.set(x,.09,z);scene.add(base);
+  WALLS.push({minX:x-.34,maxX:x+.34,minZ:z-.34,maxZ:z+.34});
+}
+
+// ── HANGING LIGHT ──
+function addHangingLight(x,z,col=0xffbb88,intense=1.4){
+  const cord=new THREE.Mesh(new THREE.CylinderGeometry(.015,.015,.6,5),MATS.dark);
+  cord.position.set(x,3.5,z);scene.add(cord);
+  const housing=new THREE.Mesh(new THREE.CylinderGeometry(.12,.08,.12,8),MATS.altar);
+  housing.position.set(x,3.14,z);scene.add(housing);
+  const bMat=new THREE.MeshBasicMaterial({color:col});
+  const bulb=new THREE.Mesh(new THREE.SphereGeometry(.055,7,5),bMat);
+  bulb.position.set(x,3.07,z);scene.add(bulb);
+  const light=new THREE.PointLight(col,intense,12);
+  light.position.set(x,3.0,z);scene.add(light);
+  flickerArr.push({light,flame:bulb,base:intense,phase:Math.random()*Math.PI*2,isSprite:false});
+}
+
+// ── TORCH ──
+function addTorch(x,z,col=0xff4400){
+  const sconce=new THREE.Mesh(new THREE.BoxGeometry(.06,.25,.06),MATS.altar);
+  sconce.position.set(x,2.25,z);scene.add(sconce);
+  const fMat=new THREE.SpriteMaterial({color:col,transparent:true,opacity:.9,blending:THREE.AdditiveBlending});
+  const flame=new THREE.Sprite(fMat);flame.scale.set(.18,.24,1);flame.position.set(x,2.48,z);scene.add(flame);
+  const light=new THREE.PointLight(col,1.1,8);light.position.set(x,2.45,z);scene.add(light);
+  flickerArr.push({light,flame,base:1.1,phase:Math.random()*Math.PI*2,isSprite:true});
+}
+
+// ── CANDLE ──
+function addCandle(x,y,z){
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(.022,.027,.18,7),MATS.candle);
+  body.position.set(x,y+.09,z);scene.add(body);
+  const fMat=new THREE.SpriteMaterial({color:0xff8800,transparent:true,opacity:.85,blending:THREE.AdditiveBlending});
+  const flame=new THREE.Sprite(fMat);flame.scale.set(.1,.14,1);flame.position.set(x,y+.22,z);scene.add(flame);
+  const light=new THREE.PointLight(0xff5500,.55,3.5);light.position.set(x,y+.25,z);scene.add(light);
+  flickerArr.push({light,flame,base:.55,phase:Math.random()*Math.PI*2,isSprite:true});
+}
+
+// ── TABLE ──
+function addTable(x,z,ry=0){
+  const m=new THREE.MeshLambertMaterial({color:0x2a1e14});
+  const top=new THREE.Mesh(new THREE.BoxGeometry(1.4,.06,.6),m);
+  top.position.set(x,.72,z);top.rotation.y=ry;scene.add(top);
+  const lg=new THREE.BoxGeometry(.06,.72,.06);
+  [[-.62,0,-.24],[.62,0,-.24],[-.62,0,.24],[.62,0,.24]].forEach(([ox,oy,oz])=>{
+    const leg=new THREE.Mesh(lg,m);
+    leg.position.set(x+Math.cos(ry)*ox-Math.sin(ry)*oz,.36,z+Math.sin(ry)*ox+Math.cos(ry)*oz);
+    scene.add(leg);
+  });
+}
+
+// ── BENCH ──
+function addBench(x,z,ry=0){
+  const m=new THREE.MeshLambertMaterial({color:0x221810});
+  const seat=new THREE.Mesh(new THREE.BoxGeometry(1.2,.05,.28),m);
+  seat.position.set(x,.42,z);seat.rotation.y=ry;scene.add(seat);
+  [[-.55],[.55]].forEach(([ox])=>{
+    const l=new THREE.Mesh(new THREE.BoxGeometry(.05,.42,.28),m);
+    l.position.set(x+Math.cos(ry)*ox,.21,z+Math.sin(ry)*ox);l.rotation.y=ry;scene.add(l);
+  });
+}
+
+// ── SEAL STONE ──
+function addSeal(x,z,idx){
+  const stone=new THREE.Mesh(new THREE.BoxGeometry(.42,.6,.42),MATS.seal.clone());
+  stone.position.set(x,.3,z);scene.add(stone);
+  const glow=new THREE.PointLight(0x8b4513,.55,4);glow.position.set(x,.65,z);scene.add(glow);
+  const rp=new THREE.Mesh(new THREE.PlaneGeometry(.2,.2),MATS.rune);
+  rp.rotation.x=-Math.PI/2;rp.position.set(x,.62,z);scene.add(rp);
+  interactables.push({mesh:stone,glow,type:'seal',index:idx,activated:false,position:new THREE.Vector3(x,.3,z)});
+}
+
+// ── WATER PLANE ──
+function addWater(x,z,w,d,col=0x041828){
+  const mat=new THREE.MeshLambertMaterial({color:col,transparent:true,opacity:.88});
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);
+  mesh.rotation.x=-Math.PI/2;mesh.position.set(x,-.04,z);scene.add(mesh);
+  const gl=new THREE.PointLight(0x0a4466,.4,5);gl.position.set(x,.4,z);scene.add(gl);
+  flickerArr.push({light:gl,flame:null,base:.4,phase:Math.random()*Math.PI*2,isSprite:false});
+}
+
+// ── GHOST SPRITE ──
+
+// ══════════════════════════════════════════
+// GHOST AI SYSTEM
+// ══════════════════════════════════════════
+const GHOSTS = []; // { mesh, light, speed, homeX, homeZ, active }
+
+function spawnGhost(x, y, z, speed=0.012) {
+  const mat = new THREE.SpriteMaterial({
+    color: 0xddeeff, transparent: true, opacity: 0.75,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(1.4, 2.2, 1);
+  sprite.position.set(x, y, z);
+  scene.add(sprite);
+  const gl = new THREE.PointLight(0x9999ff, 0.4, 5);
+  gl.position.set(x, y + 0.3, z); scene.add(gl);
+  const ghost = { mesh: sprite, light: gl, speed, homeX: x, homeZ: z,
+    bobPhase: Math.random() * Math.PI * 2, active: true, stunTimer: 0 };
+  GHOSTS.push(ghost);
+  return ghost;
+}
+
+function updateGhosts(time, delta) {
+  if (!camera) return;
+  GHOSTS.forEach(g => {
+    if (!g.active) return;
+    // Bob animation
+    const bob = Math.sin(time * 1.2 + g.bobPhase) * 0.18;
+    g.mesh.position.y = 1.5 + bob;
+    g.light.position.y = 1.8 + bob;
+    // Opacity pulse
+    g.mesh.material.opacity = 0.55 + Math.sin(time * 0.8 + g.bobPhase) * 0.25;
+
+    // Stun (after hitting player)
+    if (g.stunTimer > 0) { g.stunTimer -= delta; return; }
+
+    // Chase player
+    const dx = camera.position.x - g.mesh.position.x;
+    const dz = camera.position.z - g.mesh.position.z;
+    const dist = Math.sqrt(dx * dx + dz * dz);
+
+    // Only chase if within 35 units
+    if (dist < 35 && dist > 0.5) {
+      const spd = g.speed * (dist < 6 ? 2.2 : dist < 12 ? 1.6 : 1.0);
+      g.mesh.position.x += (dx / dist) * spd;
+      g.mesh.position.z += (dz / dist) * spd;
+      g.light.position.x = g.mesh.position.x;
+      g.light.position.z = g.mesh.position.z;
+    } else if (dist >= 35) {
+      // Wander back toward home
+      const hx = g.homeX - g.mesh.position.x;
+      const hz = g.homeZ - g.mesh.position.z;
+      const hd = Math.sqrt(hx * hx + hz * hz);
+      if (hd > 1) {
+        g.mesh.position.x += (hx / hd) * g.speed * 0.5;
+        g.mesh.position.z += (hz / hd) * g.speed * 0.5;
+        g.light.position.x = g.mesh.position.x;
+        g.light.position.z = g.mesh.position.z;
+      }
+    }
+
+    // Collision with player
+    if (dist < 0.9) {
+      hitByGhost(g);
+    }
+  });
+}
+
+function hitByGhost(ghost) {
+  ghost.stunTimer = 3.0; // ghost stunned 3 sec after hitting
+  GS.lifeline = Math.max(0, GS.lifeline - 25);
+  updateLifeline();
+  // Flash red
+  document.getElementById('blood').style.background = 'rgba(139,0,0,.7)';
+  setTimeout(() => document.getElementById('blood').style.background = 'rgba(139,0,0,0)', 400);
+  playJumpSound();
+  showOracle('The ghost has touched you. It feeds on your presence...');
+
+  if (GS.lifeline <= 0) {
+    respawnPlayer();
+  }
+}
+
+function respawnPlayer() {
+  GS.lifeline = 100;
+  updateLifeline();
+  camera.position.set(0, 1.75, 2);
+  yaw = 0; pitch = 0;
+  // Stun all ghosts briefly
+  GHOSTS.forEach(g => g.stunTimer = 5.0);
+  document.getElementById('blood').style.background = 'rgba(139,0,0,.9)';
+  setTimeout(() => document.getElementById('blood').style.background = 'rgba(139,0,0,0)', 1000);
+  showOracle('You wake at the entrance. The chain remembers your failure.');
+  showFound('💀', 'RETURNED TO SPAWN', 'Lifeline restored. The ghosts reset.');
+}
+
+function updateLifeline() {
+  const p = GS.lifeline;
+  const bar = document.getElementById('sbar');
+  bar.style.width = p + '%';
+  bar.style.background = p > 60 ? '#c9a84c' : p > 30 ? '#c84b11' : '#8b0000';
+  document.getElementById('scanlines').classList.toggle('on', p < 40);
+}
+
+// ═══════════════════════════════════════════
+// UNIQUE MAP BUILDERS (different layouts per level)
+// ═══════════════════════════════════════════
+function buildLevel1(){
+  // B1 — LINEAR HALL with side alcoves
+  // Layout: long straight corridor, 4 alcoves left/right, open end chamber
+  addCorridor(0, -13, 6, 36);   // main hall (Z axis)
+  // Alcoves left
+  addCorridor(-8, -5, 8, 4);
+  addCorridor(-8, -18, 8, 4);
+  // Alcoves right
+  addCorridor(8, -10, 8, 4);
+  addCorridor(8, -22, 8, 4);
+  // End chamber (wide)
+  addCorridor(0, -28, 14, 8);
+  // Rune walls
+  [[0,1.6,-31.4,0],[0,1.6,10,Math.PI],[-11.2,1.6,-5,Math.PI/2],[11.2,1.6,-10,-Math.PI/2]].forEach(([rx,ry,rz,ry2])=>{
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(1.8,1.4),MATS.rune);m.position.set(rx,ry,rz);m.rotation.y=ry2;scene.add(m);
+  });
+  // Pillars along main hall
+  [[-2,-4],[2,-4],[-2,-11],[2,-11],[-2,-18],[2,-18],[-2,-25],[2,-25]].forEach(([px,pz])=>addPillar(px,pz));
+  // Hanging lights — every segment
+  [[0,-1],[0,-7],[0,-13],[0,-19],[0,-25],[0,-28],[-8,-5],[-8,-18],[8,-10],[8,-22]].forEach(([hx,hz])=>addHangingLight(hx,hz,0xffcc88,1.5));
+  // Wall torches
+  [[-2.8,-4],[2.8,-4],[-2.8,-13],[2.8,-13],[-11,-5],[11,-10],[-11,-18],[11,-22]].forEach(([tx,tz])=>addTorch(tx,tz));
+  // Candles
+  [[-1,-8],[0.5,-15],[0,-25],[-6,-5],[-6,-18],[6,-10],[6,-22],[0,-6]].forEach(([cx,cz])=>addCandle(cx,0,cz));
+  // Furniture in alcoves
+  addTable(-7,-5,.2);addTable(-7,-18,-.1);addTable(7,-10,.15);addTable(7,-22,-.1);
+  addBench(-6,-5,0);addBench(-6,-18,0);addBench(6,-10,0);addBench(6,-22,0);
+  addTable(-1,-8,.05);addTable(1,-20,-.08);
+  // Altar in end chamber
+  const ab=new THREE.Mesh(new THREE.BoxGeometry(5,.3,2),MATS.altar);ab.position.set(0,.15,-29);scene.add(ab);
+  const ap=new THREE.Mesh(new THREE.BoxGeometry(4,.55,1.5),MATS.altar);ap.position.set(0,.58,-29);scene.add(ap);
+  const as2=new THREE.Mesh(new THREE.BoxGeometry(4,.12,1.5),MATS.blood);as2.position.set(0,.97,-29);scene.add(as2);
+  const ag=new THREE.PointLight(0x6b0000,.6,7);ag.position.set(0,1.6,-29);scene.add(ag);
+  flickerArr.push({light:ag,flame:null,base:.6,phase:2.4,isSprite:false});
+  addWater(-13,-18,4,3);
+  placeSkullsL1();
+  // Seals in alcoves + end chamber
+  addSeal(-10,-5,0);   // left alcove 1
+  addSeal(10,-22,1);   // right alcove 2
+  addSeal(0,-31,2);    // end chamber
+  // 1 ghost, starts at end chamber
+  spawnGhost(0, 1.5, -29, 0.032);
+  addRubble(30);
+  addKeyLights([[0,3,-1,0xffcc88,1.4,12],[0,3,-8,0xffbb77,1.2,12],[0,3,-15,0xffaa66,1.1,11],[0,3,-22,0xff9955,1.0,11],[0,3,-28,0xff9955,1.0,10]]);
+  scene.add(new THREE.HemisphereLight(0x201808,0x080604,.65));
+  scene.add(new THREE.AmbientLight(0x181208,.5));
+}
+
+function buildLevel2(){
+  // B2 — T-SHAPE FLOODED MAP
+  // Layout: horizontal top corridor + vertical shaft down + lower chamber
+  addCorridor(0, -4, 6, 12);    // entry shaft
+  addCorridor(0, -16, 20, 6);   // wide horizontal T-bar
+  addCorridor(-12, -24, 6, 12); // left leg down
+  addCorridor(12, -24, 6, 12);  // right leg down
+  addCorridor(0, -28, 10, 8);   // bottom chamber
+
+  [[-2,-2],[2,-2],[-8,-16],[8,-16],[-14,-20],[14,-20],[-14,-28],[14,-28]].forEach(([px,pz])=>addPillar(px,pz));
+  // Water everywhere
+  [[0,-8,6,14],[0,-16,20,6],[-12,-24,6,12],[12,-24,6,12],[0,-28,10,8]].forEach(([x,z,w,d])=>addWater(x,z,w,d));
+  [[0,-2],[0,-8],[0,-16],[-10,-16],[10,-16],[-12,-20],[-12,-27],[12,-20],[12,-27],[0,-28]].forEach(([hx,hz])=>addHangingLight(hx,hz,0x22aacc,1.3));
+  [[-2.8,-3],[2.8,-3],[-9,-16],[9,-16],[-14,-20],[14,-20],[-14,-27],[14,-27]].forEach(([tx,tz])=>addTorch(tx,tz,0x0088bb));
+  [[-1,-6],[0.5,-12],[-10,-23],[10,-23],[-1,-27],[1,-27]].forEach(([cx,cz])=>addCandle(cx,0,cz));
+  addTable(-10,-16,.2);addTable(10,-16,.15);addTable(-14,-22,-.1);addTable(14,-22,.1);
+  addBench(-10,-16,0);addBench(10,-16,0);addBench(-1,-6,0);
+  // Altar at bottom
+  const ab=new THREE.Mesh(new THREE.BoxGeometry(6,.5,2),MATS.altar);ab.position.set(0,.25,-30);scene.add(ab);
+  const as2=new THREE.Mesh(new THREE.BoxGeometry(5,.12,1.5),MATS.blood);as2.position.set(0,1.0,-30);scene.add(as2);
+  const ag=new THREE.PointLight(0x003366,.6,7);ag.position.set(0,1.8,-30);scene.add(ag);
+  flickerArr.push({light:ag,flame:null,base:.6,phase:1.8,isSprite:false});
+  // Seals spread across the T
+  addSeal(-15,-16,0);  // left arm
+  addSeal(15,-16,1);   // right arm
+  addSeal(0,-31,2);    // bottom
+  // 2 ghosts — one per leg
+  spawnGhost(-12, 1.5, -24, 0.034);
+  spawnGhost(12, 1.5, -24, 0.034);
+  addRubble(25);
+  addKeyLights([[0,3,-2,0x22aacc,1.2,12],[0,3,-8,0x1188aa,1.0,11],[-10,3,-16,0x1188aa,.9,10],[10,3,-16,0x1188aa,.9,10],[-12,3,-24,0x0066aa,.8,10],[12,3,-24,0x0066aa,.8,10],[0,3,-28,0x004488,.8,10]]);
+  scene.add(new THREE.HemisphereLight(0x0a2030,0x020810,.7));
+  scene.add(new THREE.AmbientLight(0x081828,.6));
+}
+
+function buildLevel3(){
+  // B3 — CROSS/PLUS SHAPED RITUAL MAP
+  // Layout: center hub + 4 arms extending N/S/E/W
+  addCorridor(0, -12, 8, 8);    // center hub
+  addCorridor(0, -2, 5, 10);    // north arm
+  addCorridor(0, -22, 5, 10);   // south arm
+  addCorridor(-14, -12, 10, 5); // west arm
+  addCorridor(14, -12, 10, 5);  // east arm
+  // Corner chambers
+  addCorridor(-12, -22, 6, 6);  // SW chamber (seal)
+  addCorridor(12, -22, 6, 6);   // SE chamber (seal)
+  addCorridor(0, -28, 8, 6);    // far south altar
+
+  [[-3,-8],[3,-8],[-3,-16],[3,-16],[-12,-12],[12,-12]].forEach(([px,pz])=>addPillar(px,pz));
+  // Blood pools scattered
+  addWater(0,-12,4,4,0x3a0000);addWater(-12,-22,3,3,0x3a0000);addWater(12,-22,3,3,0x3a0000);addWater(0,-4,2,3,0x3a0000);
+  // Ritual candle circles in hub
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;addCandle(Math.cos(a)*3,0,-12+Math.sin(a)*3);}
+  [[0,-2],[0,-8],[0,-12],[0,-18],[0,-24],[-14,-12],[14,-12],[-10,-22],[10,-22],[0,-29]].forEach(([hx,hz])=>addHangingLight(hx,hz,0xcc2200,1.4));
+  [[-2.2,-4],[2.2,-4],[-2.2,-20],[2.2,-20],[-18,-12],[17,-12],[-14,-20],[14,-20]].forEach(([tx,tz])=>addTorch(tx,tz,0xcc1100));
+  addTable(-14,-10,.2);addTable(-14,-14,-.1);addTable(14,-10,.15);addTable(14,-14,-.1);
+  addBench(-14,-12,0);addBench(14,-12,0);addBench(-1,-4,0);addBench(1,-20,0);
+  // Grand altar south
+  const ab=new THREE.Mesh(new THREE.BoxGeometry(6,.4,3),MATS.blood);ab.position.set(0,.2,-30);scene.add(ab);
+  const ap=new THREE.Mesh(new THREE.BoxGeometry(5,.8,2.5),MATS.altar);ap.position.set(0,.8,-30);scene.add(ap);
+  const as2=new THREE.Mesh(new THREE.BoxGeometry(5,.15,2.5),MATS.blood);as2.position.set(0,1.4,-30);scene.add(as2);
+  const ag=new THREE.PointLight(0xcc0000,.9,9);ag.position.set(0,2,-30);scene.add(ag);
+  flickerArr.push({light:ag,flame:null,base:.9,phase:1.2,isSprite:false});
+  for(let i=0;i<6;i++){const a=i*Math.PI/3;addCandle(Math.cos(a)*2,1.5,-30+Math.sin(a)*2);}
+  // Seals: one in each wing corner
+  addSeal(-15,-12,0); // west arm
+  addSeal(15,-12,1);  // east arm
+  addSeal(0,-31,2);   // altar
+  // 2 ghosts — one in each side arm
+  spawnGhost(-14, 1.5, -12, 0.036);
+  spawnGhost(14, 1.5, -12, 0.038);
+  addRubble(20);
+  addKeyLights([[0,3,-2,0xcc2200,1.3,12],[0,3,-8,0xaa1100,1.1,11],[0,3,-12,0xcc1100,1.2,11],[0,3,-20,0x991100,1.0,11],[-14,3,-12,0xaa1100,.9,10],[14,3,-12,0xaa1100,.9,10],[0,3,-29,0xcc0000,1.1,11]]);
+  scene.add(new THREE.HemisphereLight(0x280808,0x0a0101,.7));
+  scene.add(new THREE.AmbientLight(0x200606,.6));
+}
+
+function buildLevel4(){
+  // B4 — MAZE-LIKE CATACOMBS (narrow, many turns)
+  // Layout: winding path, dead ends, narrow corridors
+  addCorridor(0, -4, 4, 10);    // entry
+  addCorridor(-8, -8, 4, 6);    // left branch
+  addCorridor(8, -8, 4, 6);     // right branch
+  addCorridor(-8, -16, 4, 10);  // left shaft
+  addCorridor(4, -14, 4, 8);    // middle right
+  addCorridor(-4, -22, 12, 4);  // horizontal connector
+  addCorridor(-8, -28, 4, 8);   // left dead end (seal)
+  addCorridor(4, -26, 4, 8);    // right path
+  addCorridor(4, -32, 8, 4);    // final chamber
+
+  // Bone columns (narrow corridors feel tight)
+  [[-1.5,-4],[1.5,-4],[-9.5,-10],[-6.5,-10],[9.5,-8],[6.5,-8],[-9.5,-18],[-6.5,-22],[5.5,-22],[-1,-22],[5.5,-28]].forEach(([px,pz])=>{
+    const p=new THREE.Mesh(new THREE.BoxGeometry(.35,3.8,.35),MATS.skull);p.position.set(px,1.9,pz);scene.add(p);
+    WALLS.push({minX:px-.2,maxX:px+.2,minZ:pz-.2,maxZ:pz+.2});
+  });
+  // Dim candles only — no torches, creates darkness
+  [[-8,-8],[8,-8],[-8,-16],[4,-14],[-8,-22],[4,-22],[-8,-28],[4,-28],[0,-32]].forEach(([hx,hz])=>addHangingLight(hx,hz,0xbbbbff,.75));
+  [[-8,-10],[8,-10],[-8,-18],[4,-16],[-8,-24],[4,-24],[0,-30],[3,-30],[-3,-30]].forEach(([cx,cz])=>addCandle(cx,0,cz));
+  addTable(-8,-8,.2);addTable(8,-8,.15);addTable(4,-14,-.1);addTable(-8,-22,.1);
+  addBench(-8,-8,0);addBench(4,-22,0);
+  // Bone altar at end
+  const ab=new THREE.Mesh(new THREE.BoxGeometry(5,.3,2),MATS.skull);ab.position.set(0,.15,-33);scene.add(ab);
+  const ap=new THREE.Mesh(new THREE.BoxGeometry(4,.6,1.5),MATS.dark);ap.position.set(0,.6,-33);scene.add(ap);
+  const ag=new THREE.PointLight(0xccccff,.5,7);ag.position.set(0,1.5,-33);scene.add(ag);
+  flickerArr.push({light:ag,flame:null,base:.5,phase:3,isSprite:false});
+  // Seals spread across maze
+  addSeal(-8,-28,0);  // left dead end
+  addSeal(8,-8,1);    // right branch
+  addSeal(0,-34,2);   // final chamber
+  // 3 ghosts — hard to avoid in narrow corridors
+  spawnGhost(-8, 1.5, -16, 0.040);
+  spawnGhost(4, 1.5, -26, 0.042);
+  spawnGhost(0, 1.5, -8, 0.035);
+  addRubble(40);
+  addKeyLights([[-8,3,-8,0xbbbbff,.8,9],[8,3,-8,0xaaaaee,.7,9],[-8,3,-16,0x9999dd,.65,9],[4,3,-14,0x9999dd,.65,9],[-8,3,-22,0x8888cc,.7,9],[4,3,-22,0x8888cc,.7,9],[0,3,-32,0x9999ff,.8,9]]);
+  scene.add(new THREE.HemisphereLight(0x101010,0x030303,.5));
+  scene.add(new THREE.AmbientLight(0x0d0d0d,.45));
+}
+
+function buildLevel5(){
+  // B5 — CIRCULAR ORACLE CORE
+  // Layout: entry corridor → 3 branching paths → central circular chamber
+  addCorridor(0, -5, 5, 12);     // entry
+  addCorridor(-10, -14, 5, 8);   // left path
+  addCorridor(0, -14, 5, 8);     // center path
+  addCorridor(10, -14, 5, 8);    // right path
+  addCorridor(-10, -22, 5, 6);   // left approach
+  addCorridor(10, -22, 5, 6);    // right approach
+  addCorridor(0, -20, 28, 5);    // horizontal connector
+  // Circular chamber (16-sided polygon via walls)
+  const segs=16, r=12;
+  for(let i=0;i<segs;i++){
+    const a=i*Math.PI*2/segs, nx=Math.cos(a)*r, nz=-32+Math.sin(a)*r;
+    addWall(nx,1.9,nz,.9,3.8,.9,MATS.wall);
+  }
+  [[-2,-4],[2,-4],[-2,-10],[2,-10],[-10,-15],[10,-15],[-11,-20],[11,-20]].forEach(([px,pz])=>addPillar(px,pz));
+  // Purple hanging lights
+  [[0,-2],[0,-8],[-10,-14],[0,-14],[10,-14],[-10,-22],[10,-22],[0,-20],[-6,-20],[6,-20],[0,-32],[6,-28],[-6,-28],[0,-36]].forEach(([hx,hz])=>addHangingLight(hx,hz,0xaa66ff,1.6));
+  [[-2.2,-4],[2.2,-4],[-10,-15],[10,-15]].forEach(([tx,tz])=>addTorch(tx,tz,0x8800ff));
+  for(let i=0;i<12;i++){const a=i*Math.PI/6;addCandle(Math.cos(a)*8,0,-32+Math.sin(a)*8);}
+  addTable(-10,-14,.2);addTable(10,-14,.15);addTable(-10,-22,-.1);addTable(10,-22,.1);
+  // Oracle orb at center
+  const oMat=new THREE.MeshBasicMaterial({color:0xaa66ff,transparent:true,opacity:.6,blending:THREE.AdditiveBlending});
+  const orb=new THREE.Mesh(new THREE.SphereGeometry(1.4,16,16),oMat);orb.position.set(0,2,-32);scene.add(orb);
+  const orbGlow=new THREE.PointLight(0xaa44ff,2.5,18);orbGlow.position.set(0,2,-32);scene.add(orbGlow);
+  flickerArr.push({light:orbGlow,flame:orb,base:2.5,phase:0,isSprite:false,isOrb:true});
+  // Concentric rings
+  for(let i=1;i<=4;i++){
+    const rm=new THREE.MeshBasicMaterial({color:0x441188,transparent:true,opacity:.35});
+    const ring=new THREE.Mesh(new THREE.RingGeometry(i*2.5,i*2.5+.1,32),rm);
+    ring.rotation.x=-Math.PI/2;ring.position.set(0,.01,-32);scene.add(ring);
+  }
+  // Seals on 3 paths
+  addSeal(-12,-14,0);  // left path
+  addSeal(12,-14,1);   // right path
+  addSeal(0,-38,2);    // behind oracle
+  // 3 ghosts circling oracle
+  spawnGhost(8, 1.5, -32, 0.044);
+  spawnGhost(-8, 1.5, -32, 0.044);
+  spawnGhost(0, 1.5, -40, 0.040);
+  addRubble(15);
+  addKeyLights([[0,3,-2,0xaa66ff,1.4,12],[0,3,-8,0x8844dd,1.2,11],[-10,3,-14,0x6622bb,1.0,11],[10,3,-14,0x6622bb,1.0,11],[0,3,-20,0x9944ee,1.1,12],[0,3,-32,0xaa44ff,2.0,18],[-8,3,-32,0x8833cc,.8,10],[8,3,-32,0x8833cc,.8,10]]);
+  scene.add(new THREE.HemisphereLight(0x201040,0x080010,.85));
+  scene.add(new THREE.AmbientLight(0x180828,.7));
+}
+
+function addKeyLights(arr){
+  arr.forEach(([x,y,z,col,i,d])=>{
+    const l=new THREE.PointLight(col,i,d);l.position.set(x,y,z);scene.add(l);
+    flickerArr.push({light:l,flame:null,base:i,phase:Math.random()*Math.PI*2,isSprite:false});
+  });
+}
+
+function addRubble(count=30){
+  const rg=new THREE.BoxGeometry(1,1,1);
+  const rm=new THREE.InstancedMesh(rg,MATS.dark,count);
+  rm.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+  for(let i=0;i<count;i++){
+    const sz=.08+Math.random()*.28;
+    dummy.position.set((Math.random()-.5)*4,sz*.25,-Math.random()*30);
+    dummy.rotation.set(0,Math.random()*Math.PI,(Math.random()-.5)*.35);
+    dummy.scale.set(sz,sz*.5,sz*.8);dummy.updateMatrix();rm.setMatrixAt(i,dummy.matrix);
+  }
+  rm.instanceMatrix.needsUpdate=true;scene.add(rm);
+}
+
+function placeSkullsL1(){
+  const geo=buildSkullGeo();
+  const sm=new THREE.InstancedMesh(geo,MATS.skull,22);sm.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+  const sp=[[-1.8,0,-1,.3,1.2],[1.8,0,-1,-.4,1.0],[-2.1,0,-7,1.1,.9],[2.1,0,-7,-.8,1.1],
+    [-2.1,0,-14,.5,.8],[2.1,0,-14,-1.2,1.0],[-.8,0,-5,2.1,.75],[1,0,-11,-1.5,.85],[.5,0,-17,.8,.9],
+    [-12,0,-8,.4,1.3],[-11,.18,-8,-.6,1.1],[-12.5,0,-9,1.8,.9],[-11.5,0,-7.5,-1,1.2],[-13,0,-7,.2,.8],
+    [-3.8,1,-21,.5,1.4],[3.8,1,-21,-.3,1.4],[0,0,-25,0,1.6],[12,0,5,1.2,.9],[9.5,0,4,-.4,.8],
+    [-.3,0,-19,1.8,.85],[.8,0,-3,-.7,.7],[0,.7,-24,0,.9]];
+  sp.forEach(([x,y,z,ry,sc],i)=>{dummy.position.set(x,y,z);dummy.rotation.y=ry;dummy.scale.setScalar(sc);dummy.updateMatrix();sm.setMatrixAt(i,dummy.matrix);});
+  sm.instanceMatrix.needsUpdate=true;scene.add(sm);
+}
+
+// ══════════════════════════════════════════
+// LEVEL MANAGEMENT
+// ══════════════════════════════════════════
+function loadLevel(idx){
+  // Clear scene (keep camera)
+  while(scene.children.length>0)scene.remove(scene.children[0]);
+  flickerArr=[];interactables=[];WALLS=[];GHOSTS.length=0;
+  GS.seals=0;GS.lifeline=100;updateLifeline();
+  document.getElementById('sseals').textContent='0 / 3';
+  document.getElementById('soracle').textContent='SILENT';
+
+  const lvl=LEVELS[idx];
+  buildMats(lvl);
+
+  // Floor + ceiling
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(100,100,2,2),MATS.floor);
+  floor.rotation.x=-Math.PI/2;scene.add(floor);
+  const ceil=new THREE.Mesh(new THREE.PlaneGeometry(100,100,2,2),MATS.ceil);
+  ceil.rotation.x=Math.PI/2;ceil.position.y=3.8;scene.add(ceil);
+
+  // Build level geometry
+  [buildLevel1,buildLevel2,buildLevel3,buildLevel4,buildLevel5][idx]();
+
+  // Fog + bg
+  scene.background=new THREE.Color(lvl.bgColor);
+  scene.fog=new THREE.FogExp2(lvl.bgColor,lvl.fogDensity);
+
+  // Reset player position
+  camera.position.set(0,1.75,2);
+
+  // Level badge
+  const badge=document.getElementById('level-badge');
+  badge.textContent=`${lvl.icon}  ${lvl.name}  ${lvl.icon}`;
+
+  // Oracle messages for this level
+  GS.oracleMsgs=lvl.oracle; GS.oIdx=0;
+}
+
+function showLevelTransition(idx){
+  const lvl=LEVELS[idx];
+  const t=document.getElementById('lvl-transition');
+  document.getElementById('lvl-icon').textContent=lvl.icon;
+  document.getElementById('lvl-name').textContent=lvl.name;
+  document.getElementById('lvl-depth').textContent=lvl.depth;
+  document.getElementById('lvl-story').textContent=lvl.story;
+  t.classList.add('on');
+  if(document.pointerLockElement)document.exitPointerLock();
+}
+
+function enterLevel(){
+  document.getElementById('lvl-transition').classList.remove('on');
+  loadLevel(GS.currentLevel);
+  showOracle(LEVELS[GS.currentLevel].oracle[0]);
+  // Re-lock pointer
+  setTimeout(()=>document.getElementById('gc').requestPointerLock(),400);
+}
+
+// ══════════════════════════════════════════
+// SEAL ACTIVATION + LEVEL PROGRESSION
+// ══════════════════════════════════════════
+function activate(obj){
+  if(obj.type==='seal'&&!obj.activated){
+    obj.activated=true;GS.seals++;GS.totalSeals++;
+    obj.mesh.material=new THREE.MeshLambertMaterial({color:0xc84b11,emissive:new THREE.Color(0x6b0000),emissiveIntensity:.8});
+    obj.glow.color.setHex(0xff4400);obj.glow.intensity=2.2;
+    playSealBreak();
+    document.getElementById('blood').style.background='rgba(139,0,0,.3)';
+    setTimeout(()=>document.getElementById('blood').style.background='rgba(139,0,0,0)',700);
+    document.getElementById('sseals').textContent=GS.seals+' / 3';
+    GS.lifeline=Math.max(0,GS.lifeline-8);updateLifeline();
+
+    // 🔗 On-chain seal break (non-blocking)
+    onChainBreakSeal(GS.currentLevel, obj.index);
+
+    const sealMsgs=[
+      'The first seal breaks. Something shifts in the dark...',
+      'Two seals shattered. The floor trembles beneath you.',
+      'ALL SEALS BROKEN. The passage to the next floor opens.',
+    ];
+    showOracle(sealMsgs[GS.seals-1]);
+    showFound(['🔴','🟠','🔺'][GS.seals-1],`SEAL ${GS.seals} BROKEN`,`Transaction recorded on Ritual Chain · Floor ${GS.currentLevel+1}`);
+
+    if(GS.seals===3){
+      document.getElementById('soracle').textContent=GS.currentLevel===4?'AWAKENED':'DESCEND';
+      setTimeout(()=>{
+        if(GS.currentLevel<4){
+          playLevelUp();
+          GS.currentLevel++;
+          showOracle(`Descending to Floor ${GS.currentLevel+1}...`);
+          setTimeout(()=>showLevelTransition(GS.currentLevel),3000);
+        } else {
+          // Final level complete
+          showOracle('You have awakened the Oracle. Your presence is eternal on Ritual Chain.');
+          showFound('🔮','THE ORACLE AWAKENS','Connect your wallet to mint your Proof of Completion NFT.');
+        }
+      },2500);
+    }
+  }
+  GS.nearObj=null;
+  document.getElementById('prompt').classList.remove('on');
+  curEl.classList.remove('near');
+}
+
+// ══════════════════════════════════════════
+// SANITY + JUMP SCARE
+// ══════════════════════════════════════════
+function updateLifeline(){
+  const p=GS.lifeline;const bar=document.getElementById('sbar');
+  bar.style.width=p+'%';
+  bar.style.background=p>60?'#c9a84c':p>30?'#c84b11':'#8b0000';
+  document.getElementById('scanlines').classList.toggle('on',p<40);
+}
+function triggerJumpScare(){
+  const el=document.getElementById('scare');el.classList.add('on');
+  document.getElementById('blood').style.background='rgba(139,0,0,.5)';
+  playJumpSound();
+  setTimeout(()=>{el.classList.remove('on');document.getElementById('blood').style.background='rgba(139,0,0,0)';},220);
+}
+function scheduleJumpScare(){setTimeout(()=>{triggerJumpScare();scheduleJumpScare();},30000+Math.random()*50000);}
+
+// ══════════════════════════════════════════
+// ORACLE + FOUND ITEM
+// ══════════════════════════════════════════
+function showOracle(msg){
+  const box=document.getElementById('obox'),txt=document.getElementById('otext');
+  const m=msg||(GS.oracleMsgs?GS.oracleMsgs[GS.oIdx++%GS.oracleMsgs.length]:'...');
+  box.classList.remove('on');
+  setTimeout(()=>{txt.textContent=m;box.classList.add('on');setTimeout(()=>box.classList.remove('on'),5500);},500);
+}
+let foundTimer=null;
+function showFound(icon,name,desc){
+  document.getElementById('ficon').textContent=icon;
+  document.getElementById('fname').textContent=name;
+  document.getElementById('fdesc').textContent=desc;
+  const el=document.getElementById('found');el.classList.add('on');
+  if(foundTimer)clearTimeout(foundTimer);
+  foundTimer=setTimeout(()=>el.classList.remove('on'),3200);
+  GS.items++;document.getElementById('sitems').textContent=GS.items;
+}
+
+// ══════════════════════════════════════════
+// JOURNAL + SHOP
+// ══════════════════════════════════════════
+const ALL_LORE=[
+  {icon:'📜',title:'EXPLORER\'S NOTE',text:'I descended into these ruins three days ago. The walls pulse with something I cannot explain — inscriptions that glow, then fade. As if the stone itself is alive, recording transactions.'},
+  {icon:'💀',title:'ON THE SKULLS',text:'They are arranged deliberately. Each skull faces a cardinal direction — a compass of the dead. Every skull is a traveler who came before. They did not leave.'},
+  {icon:'🌊',title:'THE FLOODED DEPTHS',text:'The second floor flooded centuries ago. The priests let it happen. "Let the water preserve what we cannot," the inscription reads. Something lives in that water.'},
+  {icon:'🩸',title:'THE RITUAL',text:'The blood on the altar is not paint. The priests performed the ritual every new moon — a transaction offering to the Oracle. BULLISH meant abundance. BEARISH meant sacrifice.'},
+  {icon:'💀',title:'THE CATACOMBS',text:'I counted 1,204 skulls on Floor 4. Each one has a small inscription: a wallet address. These were not victims — they were volunteers. True believers in the chain.'},
+  {icon:'🔮',title:'THE ORACLE',text:'The Oracle is not a god. It is the first on-chain AI — pre-trained on every market signal, every transaction, every proof of presence since the genesis block. It knows what comes next.'},
+  {icon:'⛧',title:'THE SEALS',text:'Three seals per floor. Fifteen total. Each seal broken records a transaction on Ritual Chain. The Oracle\'s awakening requires fifteen confirmations. You are the transaction.'},
+  {icon:'⛓️',title:'PROOF OF PRESENCE',text:'Long after these ruins crumble, the chain will remember that you were here. Your wallet address, the block number, the timestamp — permanent, immutable, eternal.'},
+];
+function openJournal(){if(!GS.started)return;GS.journalOpen=true;const c=document.getElementById('jentries');c.innerHTML='';
+  ALL_LORE.forEach(e=>{const d=document.createElement('div');d.className='je';
+    d.innerHTML=`<div class="jetitle">${e.icon} &nbsp; ${e.title}</div><div class="jetext">${e.text}</div><div style="height:1px;background:rgba(201,168,76,.08);margin-top:14px"></div>`;
+    c.appendChild(d);});
+  document.getElementById('journal').classList.add('on');
+  if(document.pointerLockElement)document.exitPointerLock();}
+function closeJournal(){GS.journalOpen=false;document.getElementById('journal').classList.remove('on');}
+function openShop(){if(!GS.started)return;GS.shopOpen=true;document.getElementById('shop').classList.add('on');if(document.pointerLockElement)document.exitPointerLock();loadGlobalStats();}
+function closeShop(){GS.shopOpen=false;document.getElementById('shop').classList.remove('on');}
+
+// ══════════════════════════════════════════
+// CONTROLS + MOVEMENT
+// ══════════════════════════════════════════
+const keys={};let yaw=0,pitch=0,isLocked=false;
+function setupControls(){
+  document.addEventListener('keydown',e=>{
+    keys[e.code]=true;
+    if(e.code==='KeyJ'&&!GS.shopOpen){GS.journalOpen?closeJournal():openJournal();}
+    if(e.code==='KeyB'&&!GS.journalOpen){GS.shopOpen?closeShop():openShop();}
+    if(e.code==='Escape'){closeJournal();closeShop();}
+    if(e.code==='KeyE'&&GS.nearObj&&!GS.journalOpen&&!GS.shopOpen)activate(GS.nearObj);
+  });
+  document.addEventListener('keyup',e=>{keys[e.code]=false;});
+  const gc=document.getElementById('gc');
+  gc.addEventListener('click',()=>{if(GS.started&&!GS.journalOpen&&!GS.shopOpen)gc.requestPointerLock();});
+  document.addEventListener('pointerlockchange',()=>{
+    isLocked=document.pointerLockElement===gc;
+    document.getElementById('ctrl').style.opacity=isLocked?'0':'.5';
+  });
+  document.addEventListener('mousemove',e=>{
+    if(!isLocked)return;
+    yaw-=e.movementX*.0022;
+    pitch=Math.max(-.75,Math.min(.75,pitch-e.movementY*.0022));
+  });
+}
+function checkCollision(pos){
+  const r=.38;
+  for(const w of WALLS){if(pos.x+r>w.minX&&pos.x-r<w.maxX&&pos.z+r>w.minZ&&pos.z-r<w.maxZ)return true;}
+  return false;
+}
+function updateMovement(time){
+  const run=keys['ShiftLeft']||keys['ShiftRight'],spd=run?.16:.09;
+  const mv=new THREE.Vector3();
+  if(keys['KeyW']||keys['ArrowUp'])mv.z-=1;
+  if(keys['KeyS']||keys['ArrowDown'])mv.z+=1;
+  if(keys['KeyA']||keys['ArrowLeft'])mv.x-=1;
+  if(keys['KeyD']||keys['ArrowRight'])mv.x+=1;
+  GS.isMoving=mv.lengthSq()>0;
+  mv.normalize().multiplyScalar(spd);mv.applyEuler(new THREE.Euler(0,yaw,0));
+  const np=camera.position.clone().add(mv);np.y=1.75;
+  if(!checkCollision(np))camera.position.copy(np);
+  camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
+  if(GS.isMoving&&time-lastStep>(run?.33:.56)){playFootstep();lastStep=time;}
+}
+function updateFlicker(time){
+  flickerArr.forEach(t=>{
+    const f=Math.sin(time*7+t.phase)*.16+Math.sin(time*13+t.phase*1.7)*.08+(Math.random()-.5)*.04;
+    t.light.intensity=Math.max(.05,t.base+f);
+    if(t.isGhost&&t.flame){
+      const bob=Math.sin(time*.7)*.18,sway=Math.sin(time*.4)*.12;
+      t.flame.position.y=1.5+bob;t.flame.position.x=(t.homeX||0)+sway;
+      t.light.position.y=1.8+bob;
+      t.flame.material.opacity=Math.max(.1,.55+Math.sin(time*.35)*.3);return;
+    }
+    if(t.isOrb&&t.flame){
+      t.flame.rotation.y=time*.5;t.flame.rotation.x=time*.3;
+      const sc=1+Math.sin(time*.8)*.15;t.flame.scale.setScalar(sc);return;
+    }
+    if(t.isSprite&&t.flame&&GS.frameCount%2===0){
+      const sc=1+Math.abs(f)*2.5;t.flame.scale.set(sc*.18,sc*.24,1);
+    }
+  });
+}
+function checkProximity(){
+  const pr=document.getElementById('prompt');GS.nearObj=null;
+  for(const o of interactables){
+    if(o.activated)continue;
+    if(camera.position.distanceTo(o.position)<2.6){
+      GS.nearObj=o;pr.classList.add('on');curEl.classList.add('near');
+      pr.textContent=`[ E ] BREAK SEAL ${o.index+1}`;return;
+    }
+  }
+  pr.classList.remove('on');curEl.classList.remove('near');
+}
+function updateSanityDrain(){
+  // Ghost AI update (replaces sanity drain)
+  if(GS.frameCount%2===0) updateGhosts(clock.getElapsedTime(), 0.032);
+}
+
+// ══════════════════════════════════════════
+// MINIMAP
+// ══════════════════════════════════════════
+function drawMinimap(){
+  const mc=document.getElementById('mmc'),ctx=mc.getContext('2d');
+  const W=128,H=128,sc=1.8,ox=W/2,oy=H/2;
+  ctx.clearRect(0,0,W,H);ctx.fillStyle='#060402';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='rgba(201,168,76,.07)';
+  [[0,-13,6,36],[-10,-8,12,5],[10,5,12,5],[0,-22,14,12]].forEach(([x,z,w,d])=>{
+    ctx.fillRect(ox+(x-w/2)*sc,oy+(z-d/2)*sc,w*sc,d*sc);
+  });
+  interactables.forEach(o=>{
+    const px=ox+o.position.x*sc,py=oy+o.position.z*sc;
+    ctx.fillStyle=o.activated?'#c84b11':'rgba(139,115,85,.6)';ctx.fillRect(px-2,py-2,4,4);
+  });
+  const px=ox+camera.position.x*sc,py=oy+camera.position.z*sc;
+  ctx.fillStyle='#c9a84c';ctx.beginPath();ctx.arc(px,py,2.5,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#c9a84c';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(px,py);
+  ctx.lineTo(px+Math.sin(yaw)*-8,py+Math.cos(yaw)*-8);ctx.stroke();
+}
+
+// ══════════════════════════════════════════
+// INIT + ANIMATE
+// ══════════════════════════════════════════
+function initGame(){
+  GS.started=true;GS.oracleMsgs=LEVELS[0].oracle;GS.oIdx=0;
+  ['stats','minimap','sanity','xhair','ctrl','level-badge','shop-btn'].forEach(id=>{
+    const el=document.getElementById(id);if(el)el.classList.add('on');
+  });
+  scene=new THREE.Scene();
+  camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.05,60);
+  camera.position.set(0,1.75,2);
+  renderer=new THREE.WebGLRenderer({canvas:document.getElementById('gc'),antialias:false,powerPreference:'high-performance'});
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.2));
+  renderer.shadowMap.enabled=false;
+  renderer.toneMapping=THREE.ReinhardToneMapping;
+  renderer.toneMappingExposure=1.15;
+  clock=new THREE.Clock();
+  setupControls();
+  scheduleJumpScare();scheduleWhispers();
+  // Oracle messages every 18 seconds — not tied to frame rate
+  setInterval(()=>{if(!GS.journalOpen&&!GS.shopOpen&&GS.started)showOracle();},18000);
+  // Show first level transition
+  showLevelTransition(0);
+}
+
+function animate(){
+  requestAnimationFrame(animate);GS.frameCount++;
+  const time=clock.getElapsedTime();
+  if(scene&&camera){
+    updateMovement(time);updateFlicker(time);
+    if(GS.frameCount%3===0){checkProximity();drawMinimap();}
+    updateSanityDrain();
+    const lvl=LEVELS[GS.currentLevel];
+    document.getElementById('sdepth').textContent=`${lvl?lvl.name.split('—')[0].trim():'B1'} −${Math.abs(camera.position.z).toFixed(0)}m`;
+    if(GS.frameCount%60===0){
+      document.getElementById('perf').textContent=`DC:${renderer.info.render.calls} TRI:${renderer.info.render.triangles}`;
+    }
+    renderer.render(scene,camera);
+  }
+}
+
+function startGame(){
+  ensureAudio();startDrone();
+  const title=document.getElementById('title'),load=document.getElementById('load'),fill=document.getElementById('lfill');
+  const loadTexts=['DESCENDING...','LOADING RUINS...','BUILDING WORLD...','ALMOST THERE...'];
+  title.style.opacity='0';title.style.pointerEvents='none';load.classList.add('on');
+  let p=0,ti=0;
+  const lt=document.getElementById('load-text');
+  const iv=setInterval(()=>{
+    p+=Math.random()*10;fill.style.width=Math.min(p,100)+'%';
+    if(p>25&&ti===0){lt.textContent=loadTexts[1];ti=1;}
+    if(p>55&&ti===1){lt.textContent=loadTexts[2];ti=2;}
+    if(p>80&&ti===2){lt.textContent=loadTexts[3];ti=3;}
+    if(p>=100){clearInterval(iv);
+      setTimeout(()=>{load.style.opacity='0';load.style.pointerEvents='none';initGame();animate();},500);}
+  },130);
+}
+
+window.addEventListener('resize',()=>{
+  if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
